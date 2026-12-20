@@ -233,8 +233,7 @@ class SentinelAgentOrchestrator:
                     "AI output is advisory and is not proof of malicious activity.",
                 ],
             }
-        except (OSError, urllib.error.URLError, urllib.error.HTTPError,
-                TimeoutError, ValueError, KeyError, TypeError) as exc:
+        except Exception as exc:
             log.warning("[Sentinel AI] Ollama investigation failed: %s", exc)
             return {
                 "id": str(int(time.time() * 1000)),
@@ -244,7 +243,7 @@ class SentinelAgentOrchestrator:
                 "category": context["category"],
                 "signature": context["signature"],
                 "status": "error",
-                "model": client.model,
+                "model": getattr(client, "model", policy.get("ollama_model", "unknown")),
                 "error": _safe_text(exc, 400),
                 "confidence": 0,
                 "timeline": timeline + [{
