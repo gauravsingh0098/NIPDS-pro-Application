@@ -117,7 +117,7 @@ investigation logs are ignored by Git.
   and response actions are restricted to the advisory allowlist.
 - Per-source correlation history is LRU-bounded to 512 IPs, with 12 events
   retained per source, preventing unbounded memory growth.
-- The worker exposes queue and lifecycle counters through `health()`.
+- The worker exposes queue and lifecycle counters through `health()`. The SOC command center now displays worker online/offline state, queue depth, and dropped-job count from the Python backend.
 - Unexpected worker exceptions are isolated to one investigation and do not
   terminate the background worker.
 - Shutdown stops accepting work, cancels queued investigations, and waits
