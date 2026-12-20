@@ -91,6 +91,10 @@ class SuricataEveTailer:
         self._seen = OrderedDict()
         self._started = False
 
+    def disable_callback(self):
+        """Detach GUI callbacks before application shutdown."""
+        self.callback = None
+
     def start(self):
         if self._thread.is_alive():
             return
@@ -170,7 +174,10 @@ class SuricataEveTailer:
                     while len(self._seen) > 4096:
                         self._seen.popitem(last=False)
                     try:
-                        self.callback(packet, alert)
+                        callback = self.callback
+                        if callback is None:
+                            continue
+                        callback(packet, alert)
                         with self._lock:
                             self._alerts_emitted += 1
                     except Exception:
@@ -187,7 +194,7 @@ class SuricataEveTailer:
                     handle.close()
                 except OSError:
                     pass
-            self._set_status("stopped" if not self._last_error else self._status)
+            self._set_status("stopped")
 
     def stop(self, timeout: float = 2.0):
         self._stop.set()
