@@ -18,6 +18,8 @@ DEFAULTS = {
     "ollama_base_url": "http://127.0.0.1:11434",
     "ollama_model": "qwen2.5:3b",
     "ollama_timeout_seconds": 45,
+    "suricata_enabled": False,
+    "suricata_eve_path": "/var/log/suricata/eve.json",
     "agents": {
         "triage": True,
         "log_analysis": True,
@@ -51,7 +53,7 @@ class SentinelSettings:
     def _merge(self, incoming):
         if not isinstance(incoming, dict):
             return
-        for key in ("ai_enabled", "auto_investigate"):
+        for key in ("ai_enabled", "auto_investigate", "suricata_enabled"):
             if isinstance(incoming.get(key), bool):
                 self._settings[key] = incoming[key]
         if incoming.get("mode") in ("manual", "assisted", "autonomous"):
@@ -70,6 +72,9 @@ class SentinelSettings:
         value = incoming.get("ollama_model")
         if isinstance(value, str) and value.strip():
             self._settings["ollama_model"] = value.strip()[:128]
+        eve_path = incoming.get("suricata_eve_path")
+        if isinstance(eve_path, str) and eve_path.strip():
+            self._settings["suricata_eve_path"] = eve_path.strip()[:512]
         timeout = incoming.get("ollama_timeout_seconds")
         if isinstance(timeout, int) and not isinstance(timeout, bool):
             self._settings["ollama_timeout_seconds"] = max(5, min(180, timeout))
