@@ -208,3 +208,12 @@ installed Qt, Scapy, firewall and Ollama environment.
   including when IPS mode is enabled. Existing signature-driven IPS decisions
   remain unchanged.
 - Unit tests assert the advisory-only marker for both alert sources.
+
+## Sensitive telemetry handling
+
+- Before packet payload excerpts are sent to the local Ollama model, common
+  Authorization, Cookie, password, token, API-key, and secret fields are
+  redacted.
+- The raw packet capture and existing IPDS forensic logging remain governed by
+  the existing local capture/database settings; this redaction applies to the
+  Sentinel AI context.
