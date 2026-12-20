@@ -80,9 +80,11 @@ class SentinelAgentOrchestrator:
     """One background worker serialises Ollama jobs to avoid UI stalls."""
 
     def __init__(self, settings_getter: Callable[[], dict],
-                 result_callback: Optional[Callable[[dict], None]] = None):
+                 result_callback: Optional[Callable[[dict], None]] = None,
+                 progress_callback: Optional[Callable[[dict], None]] = None):
         self._settings_getter = settings_getter
         self._result_callback = result_callback
+        self._progress_callback = progress_callback
         self._jobs = queue.Queue(maxsize=100)
         self._stop_event = threading.Event()
         self._history = defaultdict(lambda: deque(maxlen=12))
@@ -93,6 +95,25 @@ class SentinelAgentOrchestrator:
         )
         self._thread.start()
 
+    def _emit_progress(self, context: dict, agent: str, status: str, message: str):
+        """Publish truthful investigation lifecycle events to the UI bridge."""
+        if not self._progress_callback:
+            return
+        event = {
+            "investigation_id": context.get("investigation_id", ""),
+            "timestamp": _utc_now(),
+            "source_ip": context.get("source_ip", "unknown"),
+            "severity": context.get("severity", "INFO"),
+            "category": context.get("category", ""),
+            "agent": _safe_text(agent, 80),
+            "status": _safe_text(status, 24),
+            "message": _safe_text(message, 400),
+        }
+        try:
+            self._progress_callback(event)
+        except Exception:
+            log.exception("[Sentinel AI] Progress callback failed.")
+
     def submit(self, packet: dict, alert: dict) -> bool:
         policy = self._settings_getter()
         if not (policy.get("ai_enabled") and policy.get("auto_investigate")):
@@ -101,6 +122,7 @@ class SentinelAgentOrchestrator:
                    for k in ("triage", "log_analysis", "threat_intel", "correlation")):
             return False
         context = {
+            "investigation_id": str(int(time.time() * 1000)) + "-" + str(threading.get_ident()),
             "timestamp": _utc_now(),
             "source_ip": _safe_text(packet.get("src"), 64),
             "destination_ip": _safe_text(packet.get("dst"), 64),
@@ -130,6 +152,8 @@ class SentinelAgentOrchestrator:
                 }
         try:
             self._jobs.put_nowait((context, dict(policy)))
+            self._emit_progress(context, "Investigation Queue", "queued",
+                                "Alert accepted for local AI investigation.")
             return True
         except queue.Full:
             log.warning("[Sentinel AI] Investigation queue full; event skipped.")
@@ -159,17 +183,20 @@ class SentinelAgentOrchestrator:
         def run_agent(key: str, role: str, task: str, inputs: dict):
             if not agents.get(key, False):
                 return
+            self._emit_progress(context, role, "started", "Analysing supplied IPDS telemetry.")
             result = self._ask(client, role, task, inputs)
             outputs[key] = result
             try:
                 confidence = max(0, min(100, int(result.get("confidence", 0) or 0)))
             except (TypeError, ValueError):
                 confidence = 0
+            summary = _safe_text(result.get("summary", "Analysis completed."), 500)
             timeline.append({
                 "agent": role, "status": "completed", "timestamp": _utc_now(),
-                "summary": _safe_text(result.get("summary", "Analysis completed."), 500),
+                "summary": summary,
                 "confidence": confidence,
             })
+            self._emit_progress(context, role, "completed", summary)
 
         try:
             client = OllamaClient(
@@ -180,6 +207,8 @@ class SentinelAgentOrchestrator:
             timeline.append({"agent": "Investigation Planner", "status": "started",
                              "timestamp": _utc_now(),
                              "summary": "Building a telemetry-only investigation plan."})
+            self._emit_progress(context, "Investigation Planner", "started",
+                                "Building a telemetry-only investigation plan.")
             run_agent("triage", "Alert Triage Agent",
                       "Classify this alert and prioritise it. Separate observed facts from hypotheses.",
                       {"event": context})
@@ -208,6 +237,8 @@ class SentinelAgentOrchestrator:
                 "requires_human_approval": True,
             }
             if agents.get("response", False):
+                self._emit_progress(context, "Response Recommendation Agent", "started",
+                                    "Evaluating advisory-only response options.")
                 response = self._ask(
                     client, "Response Recommendation Agent",
                     "Recommend a safe defensive response based on evidence. You cannot execute actions. "
@@ -220,6 +251,8 @@ class SentinelAgentOrchestrator:
                     action = "HUMAN_REVIEW"
                 response["action"] = action
                 response["requires_human_approval"] = True
+                self._emit_progress(context, "Response Recommendation Agent", "completed",
+                                    "Recommendation generated; human approval remains required.")
 
             confidences = []
             for value in outputs.values():
@@ -229,7 +262,7 @@ class SentinelAgentOrchestrator:
                     confidences.append(0)
             overall = round(sum(confidences) / len(confidences)) if confidences else 0
             return {
-                "id": str(int(time.time() * 1000)) + "-" + str(abs(hash(ip)) % 100000),
+                "id": context.get("investigation_id", str(int(time.time() * 1000))),
                 "timestamp": _utc_now(),
                 "source_ip": ip,
                 "severity": context["severity"],
@@ -252,8 +285,10 @@ class SentinelAgentOrchestrator:
             }
         except Exception as exc:
             log.warning("[Sentinel AI] Ollama investigation failed: %s", exc)
+            self._emit_progress(context, "Ollama Runtime", "failed",
+                                "Model request failed; no AI response action was taken.")
             return {
-                "id": str(int(time.time() * 1000)),
+                "id": context.get("investigation_id", str(int(time.time() * 1000))),
                 "timestamp": _utc_now(),
                 "source_ip": ip,
                 "severity": context["severity"],
@@ -282,7 +317,13 @@ class SentinelAgentOrchestrator:
                 self._jobs.task_done()
                 break
             context, policy = item
+            self._emit_progress(context, "Sentinel Orchestrator", "started",
+                                "Local investigation worker started.")
             result = self._investigate(context, policy)
+            final_status = "completed" if result.get("status") == "completed" else "failed"
+            self._emit_progress(context, "Sentinel Orchestrator", final_status,
+                                "Investigation finished." if final_status == "completed"
+                                else "Investigation stopped; no AI response action was taken.")
             if self._result_callback:
                 try:
                     self._result_callback(result)
