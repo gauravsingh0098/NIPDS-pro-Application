@@ -1013,6 +1013,7 @@ class CaptureWorker(QThread):
 # ══════════════════════════════════════════════════════════════════════════════
 class SentinelSignals(QObject):
     result = pyqtSignal(dict)
+    progress = pyqtSignal(dict)
 
 
 class IPDSWindow(QMainWindow):
@@ -1029,9 +1030,11 @@ class IPDSWindow(QMainWindow):
         self.sentinel_settings = SentinelSettings()
         self._sentinel_signals = SentinelSignals(self)
         self._sentinel_signals.result.connect(self._on_sentinel_result)
+        self._sentinel_signals.progress.connect(self._on_sentinel_progress)
         self.sentinel_agents = SentinelAgentOrchestrator(
             self.sentinel_settings.get,
             result_callback=self._sentinel_signals.result.emit,
+            progress_callback=self._sentinel_signals.progress.emit,
         )
         self.response = ResponseEngine(
             self.db,
@@ -1589,6 +1592,17 @@ class IPDSWindow(QMainWindow):
         self._js(combined)
 
     # ── Block/unblock callbacks from ResponseEngine ───────────────────────────
+    def _on_sentinel_progress(self, event: dict):
+        """Forward real worker lifecycle events to the WebEngine UI on the GUI thread."""
+        try:
+            payload = json.dumps(event, ensure_ascii=True)
+            self._js(
+                "if(window.ingestSentinelProgress)"
+                "window.ingestSentinelProgress(" + payload + ");"
+            )
+        except (TypeError, ValueError) as exc:
+            log.error("[Sentinel AI] Could not forward progress event: %s", exc)
+
     def _on_sentinel_result(self, result: dict):
         """Persist and display a completed Ollama investigation on the GUI thread."""
         try:
