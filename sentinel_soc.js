@@ -377,7 +377,7 @@
     mirror("geo-tor-count","soc-geo-tor","—");
     const geoValue = $("geo-countries") ? Number($("geo-countries").textContent) : 0;
     if ($("soc-geo-status")) $("soc-geo-status").textContent = geoValue > 0 ? "ACTIVE" : "NO DATA";
-    const geoRows = Array.isArray(window._geoAllRows) ? window._geoAllRows : [];
+    const geoRows = (Array.isArray(window._geoAllRows) ? window._geoAllRows : []).filter(row => row && Number.isFinite(Number(row.latitude ?? row.lat)) && Number.isFinite(Number(row.longitude ?? row.lon)));
     const geoSources = new Set(geoRows.map(row => row && (row.src_ip || row.ip || row.source_ip)).filter(Boolean));
     if ($("soc-radar-count")) $("soc-radar-count").textContent = geoSources.size ? String(geoSources.size) : "—";
     if ($("soc-map-count")) $("soc-map-count").textContent = geoRows.length + " GEO EVENTS";
@@ -424,6 +424,7 @@
     while (host.children.length > 40) host.removeChild(host.lastChild);
     if ($("soc-log-count")) $("soc-log-count").textContent = logs.length + " EVENTS";
     renderActivityChart();
+    refreshMetrics();
   }
   function onProgress(event) {
     if (!event || typeof event !== "object") return;
@@ -506,7 +507,7 @@
   });
   refreshMetrics();
   const observer = new MutationObserver(refreshMetrics);
-  ["s-total-alerts","m-high","s-blocked-count","s-uptime","geo-countries","geo-tor-count"].forEach(id => {
+  ["s-total-alerts","m-high","m-medium","m-low","m-blocked","s-blocked-count","s-uptime","geo-countries","geo-tor-count"].forEach(id => {
     const node = $(id);
     if (node) observer.observe(node,{childList:true,characterData:true,subtree:true});
   });
@@ -556,7 +557,7 @@
       ctx.beginPath();ctx.ellipse(cx,cy,Math.abs(Math.sin((lon+globeAngle)*Math.PI/180))*radius,radius,0,0,Math.PI*2);
       ctx.strokeStyle="rgba(71,206,203,.18)";ctx.lineWidth=.7;ctx.stroke();
     }
-    const rows=Array.isArray(window._geoAllRows)?window._geoAllRows:[];
+    const rows=(Array.isArray(window._geoAllRows)?window._geoAllRows:[]).filter(row => row && Number.isFinite(Number(row.latitude ?? row.lat)) && Number.isFinite(Number(row.longitude ?? row.lon)));
     rows.slice(-80).forEach(row=>{
       const lat=Number(row.latitude ?? row.lat), lon=Number(row.longitude ?? row.lon);
       if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
