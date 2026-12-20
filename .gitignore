@@ -216,3 +216,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Sentinel runtime policy and audit output
+config/sentinel_settings.json
+config/sentinel_settings.json.tmp
+logs/sentinel_audit.jsonl
