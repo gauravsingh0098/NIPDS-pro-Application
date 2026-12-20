@@ -19,6 +19,10 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile Sentinel modules
-        run: python -m py_compile sentinel_agents.py sentinel_settings.py
+        run: python -m py_compile app.py sentinel_agents.py sentinel_settings.py
+      - name: Check Sentinel JavaScript syntax
+        run: |
+          node --check sentinel_controls.js
+          node --check sentinel_soc.js
       - name: Run Sentinel unit tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
