@@ -184,6 +184,8 @@
     mirror("s-uptime","soc-uptime","00:00:00");
     mirror("geo-countries","soc-geo-countries","—");
     mirror("geo-tor-count","soc-geo-tor","—");
+    const geoValue = $("geo-countries") ? Number($("geo-countries").textContent) : 0;
+    if ($("soc-geo-status")) $("soc-geo-status").textContent = geoValue > 0 ? "ACTIVE" : "NO DATA";
   }
   function setAIState(state, title, description) {
     currentState = state;
@@ -205,8 +207,12 @@
     if (!host) return;
     const empty = host.querySelector(".soc-log-empty");
     if (empty) empty.remove();
+    const rawTime = String(timestamp || "");
     const date = timestamp ? new Date(timestamp) : new Date();
-    const time = Number.isNaN(date.getTime()) ? "--:--:--" : date.toLocaleTimeString([], {hour12:false});
+    const fallbackTime = rawTime.match(/\\d{2}:\\d{2}:\\d{2}/);
+    const time = Number.isNaN(date.getTime())
+      ? (fallbackTime ? fallbackTime[0] : "--:--:--")
+      : date.toLocaleTimeString([], {hour12:false});
     const item = document.createElement("div");
     item.className = "soc-log-item";
     item.dataset.status = status || "info";
