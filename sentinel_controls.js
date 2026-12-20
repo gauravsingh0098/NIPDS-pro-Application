@@ -6,8 +6,7 @@
   const KEY = "sentinel-theme";
   const defaults = {
     ai_enabled: false, mode: "assisted", auto_investigate: true,
-    auto_block: false, min_confidence: 90, min_threat_score: 80,
-    temporary_block_minutes: 5, ollama_base_url: "http://127.0.0.1:11434",
+    ollama_base_url: "http://127.0.0.1:11434",
     ollama_model: "qwen2.5:3b", ollama_timeout_seconds: 45,
     agents: {triage:true, log_analysis:true, threat_intel:true, correlation:true, response:false}
   };
@@ -81,10 +80,6 @@
         <select class="sentinel-select" id="s-mode"><option value="manual">Manual</option><option value="assisted">Assisted</option><option value="autonomous">Autonomous</option></select></div>
       <div class="sentinel-section">
         <div class="sentinel-row"><div><b>Automatic investigation</b><small>Run triage and evidence collection</small></div><input class="sentinel-switch" id="s-investigate" type="checkbox"></div>
-        <div class="sentinel-row"><div><b>Automatic temporary blocking</b><small>Only high-confidence, high-risk public IPs</small></div><input class="sentinel-switch" id="s-block" type="checkbox"></div>
-        <div class="sentinel-row"><label>Minimum confidence</label><input class="sentinel-number" id="s-confidence" type="number" min="50" max="100" step="5"></div>
-        <div class="sentinel-row"><label>Minimum threat score</label><input class="sentinel-number" id="s-score" type="number" min="50" max="100" step="5"></div>
-        <div class="sentinel-row"><label>Temporary block duration (min)</label><input class="sentinel-number" id="s-duration" type="number" min="1" max="60"></div>
       </div>
       <div class="sentinel-section"><b style="font-size:13px">Local Ollama model</b>
         <div class="sentinel-row"><label>Model name</label><input class="sentinel-number" id="s-model" value="qwen2.5:3b"></div>
@@ -112,9 +107,7 @@
     const set = (id, value) => { const el=document.getElementById(id); if(el) el.value=value; };
     const check = (id, value) => { const el=document.getElementById(id); if(el) el.checked=!!value; };
     check("s-ai",settings.ai_enabled); set("s-mode",settings.mode);
-    check("s-investigate",settings.auto_investigate); check("s-block",settings.auto_block);
-    set("s-confidence",settings.min_confidence); set("s-score",settings.min_threat_score);
-    set("s-duration",settings.temporary_block_minutes);
+    check("s-investigate",settings.auto_investigate);
     set("s-model",settings.ollama_model); set("s-ollama-url",settings.ollama_base_url);
     set("s-ollama-timeout",settings.ollama_timeout_seconds);
     Object.entries(settings.agents||{}).forEach(([k,v])=>check("a-"+k,v));
@@ -125,15 +118,11 @@
     const mode=val("s-mode");
     const next={
       ai_enabled:checked("s-ai"),mode,auto_investigate:checked("s-investigate"),
-      auto_block:checked("s-block") && mode==="autonomous",
-      min_confidence:Number(val("s-confidence")),min_threat_score:Number(val("s-score")),
-      temporary_block_minutes:Number(val("s-duration")),
       ollama_model:val("s-model").trim(),ollama_base_url:val("s-ollama-url").trim(),
       ollama_timeout_seconds:Number(val("s-ollama-timeout")),
       agents:{triage:checked("a-triage"),log_analysis:checked("a-log_analysis"),
         threat_intel:checked("a-threat_intel"),correlation:checked("a-correlation"),response:checked("a-response")}
     };
-    if (!next.ai_enabled) next.auto_block=false;
     settings=next;
     window._sentinel_pending_settings=JSON.stringify(next);
     document.getElementById("sentinel-status").textContent="Policy sent to Python backend…";
