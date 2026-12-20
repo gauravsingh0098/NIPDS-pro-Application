@@ -18,6 +18,9 @@ DEFAULTS = {
     "min_confidence": 90,
     "min_threat_score": 80,
     "temporary_block_minutes": 5,
+    "ollama_base_url": "http://127.0.0.1:11434",
+    "ollama_model": "qwen2.5:3b",
+    "ollama_timeout_seconds": 45,
     "agents": {
         "triage": True,
         "log_analysis": True,
@@ -64,6 +67,13 @@ class SentinelSettings:
             value = incoming.get(key)
             if isinstance(value, int) and not isinstance(value, bool):
                 self._settings[key] = max(low, min(high, value))
+        for key, max_len in (("ollama_base_url", 256), ("ollama_model", 128)):
+            value = incoming.get(key)
+            if isinstance(value, str) and value.strip():
+                self._settings[key] = value.strip()[:max_len].rstrip("/")
+        timeout = incoming.get("ollama_timeout_seconds")
+        if isinstance(timeout, int) and not isinstance(timeout, bool):
+            self._settings["ollama_timeout_seconds"] = max(5, min(180, timeout))
         agents = incoming.get("agents")
         if isinstance(agents, dict):
             for name in DEFAULTS["agents"]:
