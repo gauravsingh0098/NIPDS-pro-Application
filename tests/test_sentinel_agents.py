@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from sentinel_agents import OllamaClient, _json_object, _normalise_agent_result, _safe_text
+from sentinel_agents import OllamaClient, _json_object, _normalise_agent_result, _redact_sensitive, _safe_text
 from sentinel_settings import SentinelSettings
 
 
@@ -21,6 +21,18 @@ class SentinelAgentUnitTests(unittest.TestCase):
     def test_json_parser_handles_invalid_output(self):
         result = _json_object("not-json")
         self.assertIn("parse_warning", result)
+
+    def test_packet_excerpt_redacts_common_credentials(self):
+        excerpt = (
+            "Authorization: Bearer abc123\\n"
+            "Cookie: session=xyz\\n"
+            "password=hunter2&token=secret-token "
+            '{"api_key":"key-value"}'
+        )
+        redacted = _redact_sensitive(excerpt)
+        for secret in ("abc123", "session=xyz", "hunter2", "secret-token", "key-value"):
+            self.assertNotIn(secret, redacted)
+        self.assertIn("[REDACTED]", redacted)
 
     def test_safe_text_is_bounded(self):
         self.assertEqual(_safe_text("abcdef", 3), "abc")
