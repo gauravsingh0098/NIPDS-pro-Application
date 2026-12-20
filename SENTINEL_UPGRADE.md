@@ -158,3 +158,11 @@ installed Qt, Scapy, firewall and Ollama environment.
   unavailable and the cap is exceeded, oldest pending rows are discarded and
   counted rather than allowing unbounded memory growth.
 - The SOC health panel exposes pending and dropped packet-row counts.
+
+## Orderly shutdown
+
+- Sentinel UI callbacks are detached before the window is destroyed, so an
+  in-flight local model request cannot call into a closing Qt view.
+- The capture thread gets a bounded shutdown wait. The SQLite connection is
+  closed only after capture has stopped; if the thread does not stop, shutdown
+  logs the condition and leaves SQLite recovery to the next process start.
