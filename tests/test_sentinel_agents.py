@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from sentinel_agents import OllamaClient, _json_object, _safe_text
+from sentinel_agents import OllamaClient, _json_object, _normalise_agent_result, _safe_text
 from sentinel_settings import SentinelSettings
 
 
@@ -36,6 +36,35 @@ class SentinelAgentUnitTests(unittest.TestCase):
             settings = SentinelSettings(str(Path(directory) / "settings.json"))
             settings.update({"ollama_base_url": "http://127.0.0.1:11434"})
             self.assertEqual(settings.get()["ollama_base_url"], "http://127.0.0.1:11434")
+
+    def test_model_output_is_normalised_and_bounded(self):
+        result = _normalise_agent_result({
+            "summary": "x" * 2000,
+            "findings": ["y" * 500, {"untrusted": "object"}],
+            "confidence": 900,
+            "recommended_next_steps": "not-a-list",
+            "evidence_gaps": ["gap"],
+        })
+        self.assertEqual(len(result["summary"]), 700)
+        self.assertEqual(result["findings"], ["y" * 300])
+        self.assertEqual(result["confidence"], 100)
+        self.assertEqual(result["recommended_next_steps"], [])
+        self.assertEqual(result["evidence_gaps"], ["gap"])
+
+    def test_model_response_action_is_allowlisted(self):
+        result = _normalise_agent_result({"action": "RUN_SHELL", "confidence": True})
+        self.assertEqual(result["action"], "HUMAN_REVIEW")
+        self.assertEqual(result["confidence"], 0)
+
+    def test_worker_health_is_available(self):
+        orchestrator = __import__("sentinel_agents").SentinelAgentOrchestrator(lambda: {})
+        try:
+            health = orchestrator.health()
+            self.assertIn("running", health)
+            self.assertIn("queue_depth", health)
+            self.assertEqual(health["queue_capacity"], 100)
+        finally:
+            orchestrator.stop()
 
     def test_progress_callback_receives_safe_event(self):
         events = []
