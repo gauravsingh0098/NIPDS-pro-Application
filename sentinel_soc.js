@@ -740,7 +740,7 @@
   const socLiveThreats = [];
   const SOC_THREAT_TTL = 9000;
   const SOC_SEVERITY = {critical:0xff3b5c,high:0xff3b5c,medium:0xf59e0b,suspicious:0xf59e0b,blocked:0x00f0ff,normal:0x00f0ff,low:0x00f0ff};
-  let socDemoTimer = null, socDemoEnabled = false, socThreatSocket = null, socRaycaster = null, socPointerNdc = null, socInteractionUntil = 0;
+  let socDemoTimer = null, socDemoEnabled = false, socThreatSocket = null, socThreatApiTimer = null, socRaycaster = null, socPointerNdc = null, socInteractionUntil = 0;
   const socThreatTooltip = () => $("soc-threat-tooltip");
   function socThreatColor(severity){return SOC_SEVERITY[String(severity||"medium").toLowerCase()] ?? SOC_SEVERITY.medium;}
   function socThreatLabel(severity){return String(severity||"MEDIUM").toUpperCase();}
@@ -840,7 +840,27 @@
     if(mode)mode.textContent=socDemoEnabled?"DEMO SIMULATION · SYNTHETIC":"LIVE DATA MODE";
   }
   window.setThreatDemoMode=setThreatDemoMode;
+  window.connectThreatApi=function(endpoint,intervalMs=3000){
+    let parsed;
+    try{parsed=new URL(endpoint,window.location.href);}catch(_){throw new Error("A valid Flask/API URL is required");}
+    if(!["http:","https:"].includes(parsed.protocol))throw new Error("A Flask/API http(s) endpoint is required");
+    if(socThreatApiTimer){clearInterval(socThreatApiTimer);socThreatApiTimer=null;}
+    if(socThreatSocket){socThreatSocket.close();socThreatSocket=null;}
+    setThreatDemoMode(false);
+    const poll=async()=>{
+      try{
+        const response=await fetch(parsed.href,{headers:{Accept:"application/json"},cache:"no-store"});
+        if(!response.ok)throw new Error("Threat API returned HTTP "+response.status);
+        const payload=await response.json(),items=Array.isArray(payload)?payload:(Array.isArray(payload.threats)?payload.threats:[payload]);
+        items.forEach(addLiveThreat);
+      }catch(error){console.warn("[Sentinel SOC] Threat API polling failed:",error);}
+    };
+    poll();socThreatApiTimer=setInterval(poll,Math.max(1500,Number(intervalMs)||3000));
+    const mode=$("soc-threat-mode");if(mode)mode.textContent="FLASK API · LIVE";
+    return ()=>{if(socThreatApiTimer)clearInterval(socThreatApiTimer);socThreatApiTimer=null;};
+  };
   window.connectThreatWebSocket=function(url){
+    if(socThreatApiTimer){clearInterval(socThreatApiTimer);socThreatApiTimer=null;}
     if(socThreatSocket){socThreatSocket.close();socThreatSocket=null;}
     if(typeof url!=="string"||!/^wss?:\/\//i.test(url))throw new Error("A ws:// or wss:// URL is required");
     setThreatDemoMode(false);socThreatSocket=new WebSocket(url);
