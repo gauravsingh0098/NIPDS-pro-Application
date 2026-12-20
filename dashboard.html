@@ -4614,14 +4614,10 @@ function _esc(s) {
 (function() {
   function _geoStartup() {
     try {
-      if (!window._geoDemoShown && (!window._geoAllRows || window._geoAllRows.length === 0)) {
-        console.log('[GeoIntel] Startup: no live data yet — queueing demo data');
-        // Small delay so the rest of the page finishes loading first
-        setTimeout(function() {
-          if (!window._geoDemoShown && (!window._geoAllRows || window._geoAllRows.length === 0)) {
-            _injectGeoDemoData();
-          }
-        }, 800);
+      // The map remains empty until Python supplies genuine GeoIP telemetry.
+      // Do not inject demo countries/IPs into a live security dashboard.
+      if (!window._geoAllRows || window._geoAllRows.length === 0) {
+        console.log('[GeoIntel] Waiting for live Python GeoIP telemetry.');
       }
     } catch(e) {
       console.error('[GeoIntel] Startup error:', e.message, e.stack);
