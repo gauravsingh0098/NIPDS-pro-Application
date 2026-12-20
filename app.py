@@ -1170,6 +1170,11 @@ class IPDSWindow(QMainWindow):
         v.addWidget(self._toolbar())
 
         self.web = QWebEngineView()
+        # Separate Chromium DevTools window for inspecting the dashboard JavaScript.
+        self.devtools_view = QWebEngineView()
+        self.devtools_view.setWindowTitle("IPDS Pro — Developer Console")
+        self.devtools_view.resize(1100, 720)
+        self.web.page().setDevToolsPage(self.devtools_view.page())
         s = self.web.settings()
         s.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
         s.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
@@ -1214,6 +1219,11 @@ class IPDSWindow(QMainWindow):
                            "letter-spacing:3px;font-family:'Courier New';")
         logo.setTextFormat(Qt.TextFormat.RichText)
         h.addWidget(logo)
+        btn_devtools = QPushButton("Developer Console")
+        btn_devtools.setStyleSheet(self._btn_style("#a78bfa"))
+        btn_devtools.setToolTip("Open Chromium Developer Tools for the SOC dashboard")
+        btn_devtools.clicked.connect(self._open_devtools)
+        h.addWidget(btn_devtools)
         h.addWidget(self._sep())
         h.addWidget(QLabel("Interface:"))
 
@@ -1264,6 +1274,16 @@ class IPDSWindow(QMainWindow):
         h.addWidget(self.btn_stop)
 
         return tb
+
+    def _open_devtools(self):
+        """Show Chromium DevTools for the embedded SOC dashboard."""
+        if not hasattr(self, "devtools_view") or self.devtools_view is None:
+            self.sb.showMessage("Developer Console is not ready yet", 4000)
+            return
+        self.devtools_view.show()
+        self.devtools_view.raise_()
+        self.devtools_view.activateWindow()
+        self.sb.showMessage("Developer Console opened", 3000)
 
     def _sep(self):
         f = QFrame()
