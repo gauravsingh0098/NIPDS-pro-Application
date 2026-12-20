@@ -209,10 +209,12 @@ class SentinelAgentOrchestrator:
             self._last_submitted[dedupe_key] = now
             if len(self._last_submitted) > 2000:
                 cutoff = now - 60.0
-                self._last_submitted = {
-                    key: stamp for key, stamp in self._last_submitted.items()
+                recent = [
+                    (key, stamp) for key, stamp in self._last_submitted.items()
                     if stamp >= cutoff
-                }
+                ]
+                # Hard cap even during a sustained burst of unique alert keys.
+                self._last_submitted = dict(recent[-2000:])
         try:
             self._jobs.put_nowait((context, dict(policy)))
             self._jobs_accepted += 1
@@ -379,7 +381,7 @@ class SentinelAgentOrchestrator:
             }
 
     def _worker(self):
-        # Drain accepted work during shutdown instead of abandoning queued tasks.
+        # Process any job already taken; stop() cancels jobs still waiting in the queue.
         while True:
             if self._stop_event.is_set() and self._jobs.empty():
                 break
