@@ -81,6 +81,12 @@
     .soc-agent[data-status="failed"] .soc-agent-dot{background:#ff718b}
     .soc-agent-name{font-size:10px;color:#b9cecc;flex:1}
     .soc-agent-status{font:8px 'Space Mono',monospace;color:#789494;text-transform:uppercase}
+    .soc-worker-health{margin:0 16px 14px;padding:9px 10px;border:1px solid rgba(112,164,169,.14);
+      border-radius:9px;background:rgba(18,57,70,.22);font:9px 'Space Mono',monospace;color:#91a7a8;
+      display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    .soc-worker-health b{color:#19c0ba;font-weight:700}
+    .soc-worker-health[data-state="offline"] b{color:#ff718b}
+
     .soc-activity{display:flex;flex-direction:column;min-height:330px}
     .soc-log{padding:8px 14px 12px;overflow:auto;max-height:340px;flex:1}
     .soc-log-empty{font-size:11px;color:#789494;padding:20px 6px;text-align:center}
@@ -378,6 +384,11 @@
             <div class="soc-agent" data-agent="Incident Correlation Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Correlation</span><span class="soc-agent-status">Standby</span></div>
             <div class="soc-agent" data-agent="Response Recommendation Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Response Advice</span><span class="soc-agent-status">Standby</span></div>
           </div>
+          <div class="soc-worker-health" id="soc-worker-health" data-state="unknown">
+            <span>AI WORKER · <b id="soc-worker-state">WAITING FOR TELEMETRY</b></span>
+            <span>QUEUE · <b id="soc-worker-queue">—</b></span>
+            <span>DROPPED · <b id="soc-worker-dropped">—</b></span>
+          </div>
         </section>
       </div>
     </div>
@@ -510,6 +521,18 @@
     addLog(agent + ip, message, status, event.timestamp);
   }
   window.ingestSentinelProgress = onProgress;
+
+  window.ingestSentinelHealth = function(health) {
+    if (!health || typeof health !== "object") return;
+    const running = health.running === true;
+    const panel = $("soc-worker-health");
+    if (panel) panel.dataset.state = running ? "online" : "offline";
+    if ($("soc-worker-state")) $("soc-worker-state").textContent = running ? "ONLINE" : "OFFLINE";
+    if ($("soc-worker-queue")) $("soc-worker-queue").textContent =
+      String(Number(health.queue_depth) || 0) + "/" + String(Number(health.queue_capacity) || 0);
+    if ($("soc-worker-dropped")) $("soc-worker-dropped").textContent =
+      String(Number(health.dropped) || 0);
+  };
 
   const oldApply = window.sentinelApplySettings;
   window.sentinelApplySettings = function(settings) {
