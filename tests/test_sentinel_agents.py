@@ -37,6 +37,24 @@ class SentinelAgentUnitTests(unittest.TestCase):
             settings.update({"ollama_base_url": "http://127.0.0.1:11434"})
             self.assertEqual(settings.get()["ollama_base_url"], "http://127.0.0.1:11434")
 
+    def test_progress_callback_receives_safe_event(self):
+        events = []
+        orchestrator = __import__("sentinel_agents").SentinelAgentOrchestrator(
+            lambda: {}, progress_callback=events.append
+        )
+        try:
+            orchestrator._emit_progress(
+                {"investigation_id": "test-1", "source_ip": "192.0.2.10",
+                 "severity": "HIGH", "category": "SQLi"},
+                "Alert Triage Agent", "started", "Analysing telemetry"
+            )
+        finally:
+            orchestrator.stop()
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["investigation_id"], "test-1")
+        self.assertEqual(events[0]["status"], "started")
+        self.assertEqual(events[0]["agent"], "Alert Triage Agent")
+
 
 if __name__ == "__main__":
     unittest.main()
