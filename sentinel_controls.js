@@ -128,6 +128,21 @@
     .sentinel-agent{display:grid;grid-template-columns:1fr auto;align-items:center;padding:7px 0;
       border-bottom:1px solid var(--border);font-size:12px}
     @media(max-width:760px){.sentinel-drawer{right:8px;top:68px;width:calc(100vw - 16px)}}
+    /* Drawer visibility is independent from the AI master switch. */
+    .sentinel-drawer{display:block;opacity:0;visibility:hidden;pointer-events:none;
+      transform:translate3d(0,-10px,0) scale(.985);
+      transition:opacity .2s ease,transform .2s ease,visibility .2s;
+      background:rgba(9,20,29,.88);border:1px solid rgba(25,192,186,.24);
+      border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.06);
+      -webkit-backdrop-filter:blur(24px) saturate(145%);backdrop-filter:blur(24px) saturate(145%);
+    }
+    .sentinel-drawer.open{opacity:1;visibility:visible;pointer-events:auto;transform:translate3d(0,0,0) scale(1)}
+    .sentinel-drawer .sentinel-section{border-color:rgba(25,192,186,.14)}
+    .sentinel-drawer .sentinel-investigation{background:rgba(18,57,70,.48);border-color:rgba(25,192,186,.16)}
+    .sentinel-drawer button:focus-visible,.sentinel-drawer input:focus-visible,.sentinel-drawer select:focus-visible{
+      outline:2px solid #19c0ba;outline-offset:2px
+    }
+    :root[data-sentinel-theme="light"] .sentinel-drawer{background:rgba(248,251,255,.94);border-color:rgba(25,140,145,.24)}
   `;
   const style = document.createElement("style"); style.textContent = css; document.head.appendChild(style);
 
@@ -139,6 +154,15 @@
   }
   function escapeHtml(v) { return String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
+  function setDrawerOpen(open) {
+    const panel = document.getElementById("sentinel-drawer");
+    const trigger = document.getElementById("sentinel-settings-btn");
+    if (!panel) return;
+    panel.classList.toggle("open", !!open);
+    panel.setAttribute("aria-hidden", open ? "false" : "true");
+    if (trigger) trigger.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
   function renderPanel() {
     if (document.getElementById("sentinel-drawer")) return;
     const navRight = document.querySelector(".nav-right");
@@ -147,7 +171,13 @@
       tools.innerHTML = '<button class="sentinel-btn" id="sentinel-theme-btn" type="button">☀ Light</button><button class="sentinel-btn" id="sentinel-settings-btn" type="button">⚙ Sentinel AI</button>';
       navRight.prepend(tools);
       document.getElementById("sentinel-theme-btn").onclick = () => applyTheme(document.documentElement.dataset.sentinelTheme === "light" ? "dark" : "light");
-      document.getElementById("sentinel-settings-btn").onclick = () => document.getElementById("sentinel-drawer").classList.toggle("open");
+      const settingsButton = document.getElementById("sentinel-settings-btn");
+      settingsButton.setAttribute("aria-controls", "sentinel-drawer");
+      settingsButton.setAttribute("aria-expanded", "false");
+      settingsButton.onclick = () => {
+        const panel = document.getElementById("sentinel-drawer");
+        setDrawerOpen(!panel.classList.contains("open"));
+      };
     }
     const panel = document.createElement("aside"); panel.id = "sentinel-drawer"; panel.className = "sentinel-drawer";
     panel.innerHTML = `
@@ -176,7 +206,21 @@
       <div id="sentinel-status" style="font-size:11px;color:var(--muted);margin-top:8px">Settings are stored by the Python backend.</div>
     `;
     document.body.appendChild(panel);
-    document.getElementById("sentinel-close").onclick = () => panel.classList.remove("open");
+    panel.setAttribute("aria-hidden", "true");
+    document.getElementById("sentinel-close").type = "button";
+    document.getElementById("sentinel-close").setAttribute("aria-label", "Close Sentinel AI settings");
+    document.getElementById("sentinel-close").onclick = () => setDrawerOpen(false);
+    panel.addEventListener("click", event => event.stopPropagation());
+    document.addEventListener("pointerdown", event => {
+      if (panel.classList.contains("open") &&
+          !panel.contains(event.target) &&
+          !document.getElementById("sentinel-settings-btn")?.contains(event.target)) {
+        setDrawerOpen(false);
+      }
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && panel.classList.contains("open")) setDrawerOpen(false);
+    });
     document.getElementById("sentinel-save").onclick = saveSettings;
     fillControls();
   }
