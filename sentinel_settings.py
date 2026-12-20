@@ -14,10 +14,6 @@ DEFAULTS = {
     "ai_enabled": False,
     "mode": "assisted",
     "auto_investigate": True,
-    "auto_block": False,
-    "min_confidence": 90,
-    "min_threat_score": 80,
-    "temporary_block_minutes": 5,
     "ollama_base_url": "http://127.0.0.1:11434",
     "ollama_model": "qwen2.5:3b",
     "ollama_timeout_seconds": 45,
@@ -54,19 +50,11 @@ class SentinelSettings:
     def _merge(self, incoming):
         if not isinstance(incoming, dict):
             return
-        for key in ("ai_enabled", "auto_investigate", "auto_block"):
+        for key in ("ai_enabled", "auto_investigate"):
             if isinstance(incoming.get(key), bool):
                 self._settings[key] = incoming[key]
         if incoming.get("mode") in ("manual", "assisted", "autonomous"):
             self._settings["mode"] = incoming["mode"]
-        for key, low, high in (
-            ("min_confidence", 50, 100),
-            ("min_threat_score", 50, 100),
-            ("temporary_block_minutes", 1, 60),
-        ):
-            value = incoming.get(key)
-            if isinstance(value, int) and not isinstance(value, bool):
-                self._settings[key] = max(low, min(high, value))
         for key, max_len in (("ollama_base_url", 256), ("ollama_model", 128)):
             value = incoming.get(key)
             if isinstance(value, str) and value.strip():
@@ -79,9 +67,6 @@ class SentinelSettings:
             for name in DEFAULTS["agents"]:
                 if isinstance(agents.get(name), bool):
                     self._settings["agents"][name] = agents[name]
-        # Response automation is fail-closed unless autonomous mode is selected.
-        if self._settings["mode"] != "autonomous":
-            self._settings["auto_block"] = False
 
     def get(self):
         with self._lock:
