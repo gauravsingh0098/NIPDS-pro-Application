@@ -2040,7 +2040,7 @@ class IPDSWindow(QMainWindow):
             if(mb) mb.textContent='{snap["blocked_cnt"]}';
         }})();""")
         if self._page_loaded:
-            health_payload = json.dumps(self.sentinel_agents.health(), ensure_ascii=True)
+            health_payload = json.dumps({**self.sentinel_agents.health(), "packet_buffer": self.db.packet_buffer_health()}, ensure_ascii=True)
             self._js(
                 "if(window.ingestSentinelHealth)"
                 "window.ingestSentinelHealth(" + health_payload + ");"
