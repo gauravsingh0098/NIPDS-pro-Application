@@ -52,6 +52,7 @@ from typing import Optional
 from sentinel_settings import SentinelSettings
 from sentinel_agents import SentinelAgentOrchestrator
 from sentinel_behavior import SentinelBehaviorAnalyzer
+from sentinel_suricata import SuricataEveTailer
 
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -1087,6 +1088,7 @@ class CaptureWorker(QThread):
 class SentinelSignals(QObject):
     result = pyqtSignal(dict)
     progress = pyqtSignal(dict)
+    suricata_alert = pyqtSignal(dict, dict)
 
 
 class IPDSWindow(QMainWindow):
@@ -1105,6 +1107,8 @@ class IPDSWindow(QMainWindow):
         self._sentinel_signals = SentinelSignals(self)
         self._sentinel_signals.result.connect(self._on_sentinel_result)
         self._sentinel_signals.progress.connect(self._on_sentinel_progress)
+        self._sentinel_signals.suricata_alert.connect(self._on_suricata_alert)
+        self.suricata_tailer = None
         self.sentinel_agents = SentinelAgentOrchestrator(
             self.sentinel_settings.get,
             result_callback=self._sentinel_signals.result.emit,
@@ -1217,6 +1221,31 @@ class IPDSWindow(QMainWindow):
         QTimer(self, timeout=self._tick_sysmon,        interval=1500).start()
         QTimer(self, timeout=self._tick_blocked_sync,  interval=5000).start()
         QTimer(self, timeout=self.response.rate_limiter().cleanup, interval=60000).start()
+        self._configure_suricata(self.sentinel_settings.get())
+
+    def _configure_suricata(self, policy=None):
+        policy = policy or self.sentinel_settings.get()
+        enabled = bool(policy.get("suricata_enabled", False))
+        path = str(policy.get("suricata_eve_path", "/var/log/suricata/eve.json")).strip()
+        current_path = getattr(self.suricata_tailer, "path", None)
+        wanted_path = os.path.abspath(os.path.expanduser(path)) if path else ""
+        if self.suricata_tailer and (not enabled or current_path != wanted_path):
+            self.suricata_tailer.disable_callback()
+            self.suricata_tailer.stop()
+            self.suricata_tailer = None
+        if enabled and path and self.suricata_tailer is None:
+            self.suricata_tailer = SuricataEveTailer(
+                path, self._sentinel_signals.suricata_alert.emit
+            )
+            self.suricata_tailer.start()
+            log.info("[Suricata EVE] Read-only tailer enabled: %s", wanted_path)
+
+    def _on_suricata_alert(self, packet: dict, alert: dict):
+        """Handle a normalized Suricata alert on the Qt GUI thread."""
+        try:
+            self._on_alerts(packet, [alert])
+        except Exception as exc:
+            log.error("[Suricata EVE] Could not ingest alert: %s", exc)
 
     def _palette(self):
         p = QPalette()
@@ -2004,6 +2033,7 @@ class IPDSWindow(QMainWindow):
         try:
             incoming = json.loads(val)
             policy = self.sentinel_settings.update(incoming)
+            self._configure_suricata(policy)
             log.warning("[Sentinel] Automation policy updated: enabled=%s mode=%s auto_investigate=%s",
                         policy["ai_enabled"], policy["mode"], policy["auto_investigate"])
             os.makedirs("logs", exist_ok=True)
@@ -2056,7 +2086,13 @@ class IPDSWindow(QMainWindow):
             if(mb) mb.textContent='{snap["blocked_cnt"]}';
         }})();""")
         if self._page_loaded:
-            health_payload = json.dumps({**self.sentinel_agents.health(), "packet_buffer": self.db.packet_buffer_health()}, ensure_ascii=True)
+            health_payload = json.dumps({
+                **self.sentinel_agents.health(),
+                "packet_buffer": self.db.packet_buffer_health(),
+                "suricata": self.suricata_tailer.health() if self.suricata_tailer else {
+                    "enabled": False, "running": False, "status": "disabled"
+                },
+            }, ensure_ascii=True)
             self._js(
                 "if(window.ingestSentinelHealth)"
                 "window.ingestSentinelHealth(" + health_payload + ");"
@@ -2345,6 +2381,10 @@ class IPDSWindow(QMainWindow):
                       exc_info=True)
 
     def closeEvent(self, event):
+        if self.suricata_tailer:
+            self.suricata_tailer.disable_callback()
+            self.suricata_tailer.stop()
+            self.suricata_tailer = None
         # Prevent an in-flight local model request from calling back into Qt
         # after the window begins destruction.
         self.sentinel_agents.disable_callbacks()
