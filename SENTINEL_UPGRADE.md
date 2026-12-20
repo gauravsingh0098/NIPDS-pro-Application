@@ -109,3 +109,24 @@ investigation logs are ignored by Git.
 - If the model is missing, run `ollama pull qwen2.5:3b`.
 - If the queue fills, reduce alert volume or use a smaller model. The queue
   drops new investigation jobs when full instead of blocking packet capture.
+
+## Reliability hardening
+
+- Model responses are normalised before use: summaries and list fields are
+  bounded, confidence is clamped to 0–100, malformed fields are discarded,
+  and response actions are restricted to the advisory allowlist.
+- Per-source correlation history is LRU-bounded to 512 IPs, with 12 events
+  retained per source, preventing unbounded memory growth.
+- The worker exposes queue and lifecycle counters through `health()`.
+- Unexpected worker exceptions are isolated to one investigation and do not
+  terminate the background worker.
+- Shutdown stops accepting work, cancels queued investigations, and waits
+  briefly for the active request so closing the Qt application is not held
+  hostage by a long queue.
+- Unit tests cover model-output validation and worker health.
+- GitHub Actions compiles the Sentinel modules and runs the unit tests on
+  pushes and pull requests targeting `sentinel-ai-upgrade`.
+
+Validation note: GitHub Actions must complete successfully, and the full
+application still needs runtime verification on the Kali machine with the
+installed Qt, Scapy, firewall and Ollama environment.
