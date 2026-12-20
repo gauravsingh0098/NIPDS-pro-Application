@@ -386,6 +386,7 @@
           </div>
           <div class="soc-worker-health" id="soc-worker-health" data-state="unknown">
             <span>AI WORKER · <b id="soc-worker-state">WAITING FOR TELEMETRY</b></span>
+            <span>OLLAMA · <b id="soc-model-state">UNKNOWN</b></span>
             <span>QUEUE · <b id="soc-worker-queue">—</b></span>
             <span>DROPPED · <b id="soc-worker-dropped">—</b></span>
             <span>DB PENDING · <b id="soc-db-pending">—</b></span>
@@ -530,6 +531,9 @@
     const panel = $("soc-worker-health");
     if (panel) panel.dataset.state = running ? "online" : "offline";
     if ($("soc-worker-state")) $("soc-worker-state").textContent = running ? "ONLINE" : "OFFLINE";
+    const modelStatus = String(health.model_status || "unknown").toLowerCase();
+    if ($("soc-model-state")) $("soc-model-state").textContent =
+      modelStatus === "available" ? "ONLINE" : modelStatus === "unavailable" ? "OFFLINE" : "UNKNOWN";
     if ($("soc-worker-queue")) $("soc-worker-queue").textContent =
       String(Number(health.queue_depth) || 0) + "/" + String(Number(health.queue_capacity) || 0);
     if ($("soc-worker-dropped")) $("soc-worker-dropped").textContent =
