@@ -90,7 +90,7 @@
         <div class="sentinel-agent">Evidence correlation <input class="sentinel-switch" id="a-correlation" type="checkbox"></div>
         <div class="sentinel-agent">Response agent <input class="sentinel-switch" id="a-response" type="checkbox"></div>
       </div>
-      <div class="sentinel-warning">Autonomous mode is not unrestricted system access. Destructive actions and permanent firewall changes remain disabled. Start with temporary, reversible blocks and maintain an emergency stop.</div>
+      <div class="sentinel-warning">Phase 1: severity-based confidence is a conservative heuristic, not an LLM verdict. Investigation-agent switches are saved but their workers are not connected yet. Autonomous mode only permits policy-gated temporary blocks; destructive actions and permanent firewall changes remain disabled.</div>
       <button class="sentinel-save" id="sentinel-save">SAVE AUTOMATION POLICY</button>
       <div id="sentinel-status" style="font-size:11px;color:var(--muted);margin-top:8px">Settings are stored by the Python backend.</div>
     `;
