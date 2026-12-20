@@ -742,11 +742,13 @@ class ResponseEngine:
             try: self._wl.append(ipaddress.ip_network(cidr, strict=False))
             except ValueError: pass
 
-    def respond(self, ip: str, action: str, reason: str = ""):
+    def respond(self, ip: str, action: str, reason: str = "",
+                duration_seconds: Optional[int] = None):
         if not IPBlocker._valid(ip) or self._whitelisted(ip): return
         with self._lock:
             if action in ("PERM_BLOCK", "TEMP_BLOCK"):
-                self._block(ip, reason, permanent=(action == "PERM_BLOCK"))
+                self._block(ip, reason, permanent=(action == "PERM_BLOCK"),
+                            duration_seconds=duration_seconds)
             elif action == "ALERT":
                 self._strike(ip, reason)
 
@@ -776,7 +778,7 @@ class ResponseEngine:
     def rate_limiter(self) -> RateLimiter:
         return self._rl
 
-    def _block(self, ip, reason, permanent):
+    def _block(self, ip, reason, permanent, duration_seconds: Optional[int] = None):
         if ip in self._blocked: return
         self._blocked.add(ip)
         self._db.block(ip, reason, "PERM" if permanent else "TEMP")
@@ -787,7 +789,8 @@ class ResponseEngine:
         if self._on_block:
             self._on_block(ip, reason, not permanent)
         if not permanent:
-            t = Timer(TEMP_BLOCK_SECS, self._auto_unblock, args=[ip])
+            duration = TEMP_BLOCK_SECS if duration_seconds is None else max(60, min(3600, int(duration_seconds)))
+            t = Timer(duration, self._auto_unblock, args=[ip])
             t.daemon = True
             self._timers[ip] = t
             t.start()
@@ -1413,6 +1416,7 @@ class IPDSWindow(QMainWindow):
                             src_ip, "TEMP_BLOCK",
                             "Sentinel autonomous policy: "
                             + str(a.get("msg", "high-confidence threat")),
+                            duration_seconds=int(policy.get("temporary_block_minutes", 5)) * 60,
                         )
                         log.warning(
                             "[Sentinel] Temporary block executed for %s "
