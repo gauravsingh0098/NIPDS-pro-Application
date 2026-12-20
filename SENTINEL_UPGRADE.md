@@ -199,3 +199,12 @@ installed Qt, Scapy, firewall and Ollama environment.
   the file, watching, or in an error state.
 - The integration is disabled by default. The Suricata service and EVE file
   must be configured separately on the host.
+
+## Advisory alert response boundary
+
+- Behavioural heuristic alerts and imported Suricata alerts are explicitly
+  tagged `advisory_only`.
+- The legacy IPS strike/block response path skips these advisory-only alerts,
+  including when IPS mode is enabled. Existing signature-driven IPS decisions
+  remain unchanged.
+- Unit tests assert the advisory-only marker for both alert sources.
