@@ -146,3 +146,15 @@ installed Qt, Scapy, firewall and Ollama environment.
   address visibility, and bounded source tracking.
 - Thresholds are conservative starting points and should be tuned using
   representative traffic from the monitored network.
+
+## Packet persistence and database health
+
+- SQLite uses WAL mode, a bounded busy timeout, and NORMAL synchronous mode.
+- Captured packet rows are buffered and inserted in batches instead of
+  committing every individual packet.
+- Pending packet rows flush on the one-second application health tick, at the
+  batch threshold, before alert writes, and during orderly shutdown.
+- The pending buffer is capped at 10,000 rows; if the database remains
+  unavailable and the cap is exceeded, oldest pending rows are discarded and
+  counted rather than allowing unbounded memory growth.
+- The SOC health panel exposes pending and dropped packet-row counts.
