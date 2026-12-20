@@ -9,6 +9,7 @@ import json
 import os
 from copy import deepcopy
 from threading import RLock
+from urllib.parse import urlsplit
 
 DEFAULTS = {
     "ai_enabled": False,
@@ -55,10 +56,20 @@ class SentinelSettings:
                 self._settings[key] = incoming[key]
         if incoming.get("mode") in ("manual", "assisted", "autonomous"):
             self._settings["mode"] = incoming["mode"]
-        for key, max_len in (("ollama_base_url", 256), ("ollama_model", 128)):
-            value = incoming.get(key)
-            if isinstance(value, str) and value.strip():
-                self._settings[key] = value.strip()[:max_len].rstrip("/")
+        value = incoming.get("ollama_base_url")
+        if isinstance(value, str) and value.strip():
+            candidate = value.strip()[:256].rstrip("/")
+            try:
+                parsed = urlsplit(candidate)
+                if (parsed.scheme == "http"
+                        and parsed.hostname in ("127.0.0.1", "localhost", "::1")
+                        and not parsed.username and not parsed.password):
+                    self._settings["ollama_base_url"] = candidate
+            except ValueError:
+                pass  # Invalid endpoint: retain the last known-safe setting.
+        value = incoming.get("ollama_model")
+        if isinstance(value, str) and value.strip():
+            self._settings["ollama_model"] = value.strip()[:128]
         timeout = incoming.get("ollama_timeout_seconds")
         if isinstance(timeout, int) and not isinstance(timeout, bool):
             self._settings["ollama_timeout_seconds"] = max(5, min(180, timeout))
