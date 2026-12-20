@@ -13,7 +13,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from datetime import datetime, timezone
 from typing import Callable, Optional
 from urllib.parse import urlsplit
@@ -38,6 +38,41 @@ def _json_object(text: str) -> dict:
         return value if isinstance(value, dict) else {"summary": _safe_text(text, 1000)}
     except (ValueError, TypeError):
         return {"summary": _safe_text(text, 1000), "parse_warning": "Model did not return valid JSON."}
+
+
+def _normalise_agent_result(value: dict) -> dict:
+    """Constrain untrusted model output before it reaches the UI or policy code."""
+    if not isinstance(value, dict):
+        value = {}
+    try:
+        confidence = int(value.get("confidence", 0))
+        if isinstance(value.get("confidence"), bool):
+            confidence = 0
+    except (TypeError, ValueError, OverflowError):
+        confidence = 0
+
+    def string_list(name: str, limit: int = 8) -> list:
+        raw = value.get(name, [])
+        if not isinstance(raw, list):
+            return []
+        return [_safe_text(item, 300) for item in raw[:limit]
+                if isinstance(item, (str, int, float))]
+
+    result = {
+        "summary": _safe_text(value.get("summary", "No summary returned."), 700),
+        "findings": string_list("findings"),
+        "confidence": max(0, min(100, confidence)),
+        "recommended_next_steps": string_list("recommended_next_steps"),
+        "evidence_gaps": string_list("evidence_gaps"),
+    }
+    if value.get("parse_warning"):
+        result["parse_warning"] = _safe_text(value["parse_warning"], 180)
+    if "action" in value:
+        action = _safe_text(value.get("action", ""), 32).upper()
+        result["action"] = action if action in {"NO_ACTION", "MONITOR", "HUMAN_REVIEW"} else "HUMAN_REVIEW"
+    if "reason" in value:
+        result["reason"] = _safe_text(value.get("reason", ""), 400)
+    return result
 
 
 class OllamaClient:
@@ -87,13 +122,39 @@ class SentinelAgentOrchestrator:
         self._progress_callback = progress_callback
         self._jobs = queue.Queue(maxsize=100)
         self._stop_event = threading.Event()
-        self._history = defaultdict(lambda: deque(maxlen=12))
+        self._history = OrderedDict()
+        self._history_limit = 512
         self._last_submitted = {}
+        self._jobs_accepted = 0
+        self._jobs_dropped = 0
+        self._jobs_completed = 0
+        self._active_investigation = None
         self._submit_lock = threading.Lock()
         self._thread = threading.Thread(
             target=self._worker, name="SentinelOllamaWorker", daemon=True
         )
         self._thread.start()
+
+    def health(self) -> dict:
+        """Return bounded worker telemetry for diagnostics and the UI."""
+        return {
+            "running": self._thread.is_alive() and not self._stop_event.is_set(),
+            "queue_depth": self._jobs.qsize(),
+            "queue_capacity": self._jobs.maxsize,
+            "active_investigation": self._active_investigation,
+            "accepted": self._jobs_accepted,
+            "dropped": self._jobs_dropped,
+            "completed": self._jobs_completed,
+        }
+
+    def _history_for(self, ip: str):
+        history = self._history.pop(ip, None)
+        if history is None:
+            history = deque(maxlen=12)
+        self._history[ip] = history
+        while len(self._history) > self._history_limit:
+            self._history.popitem(last=False)
+        return history
 
     def _emit_progress(self, context: dict, agent: str, status: str, message: str):
         """Publish truthful investigation lifecycle events to the UI bridge."""
@@ -115,6 +176,8 @@ class SentinelAgentOrchestrator:
             log.exception("[Sentinel AI] Progress callback failed.")
 
     def submit(self, packet: dict, alert: dict) -> bool:
+        if self._stop_event.is_set():
+            return False
         policy = self._settings_getter()
         if not (policy.get("ai_enabled") and policy.get("auto_investigate")):
             return False
@@ -152,10 +215,12 @@ class SentinelAgentOrchestrator:
                 }
         try:
             self._jobs.put_nowait((context, dict(policy)))
+            self._jobs_accepted += 1
             self._emit_progress(context, "Investigation Queue", "queued",
                                 "Alert accepted for local AI investigation.")
             return True
         except queue.Full:
+            self._jobs_dropped += 1
             log.warning("[Sentinel AI] Investigation queue full; event skipped.")
             return False
 
@@ -170,7 +235,8 @@ class SentinelAgentOrchestrator:
             "confidence (integer 0-100), recommended_next_steps (array), "
             "evidence_gaps (array). Keep the response concise."
         )
-        return client.chat_json(system, json.dumps(data, ensure_ascii=True))
+        raw = client.chat_json(system, json.dumps(data, ensure_ascii=True))
+        return _normalise_agent_result(raw)
 
     def _investigate(self, context: dict, policy: dict) -> dict:
         started = time.monotonic()
@@ -224,7 +290,7 @@ class SentinelAgentOrchestrator:
                       "Assess only the supplied IP and protocol context. You have no internet lookup. State that reputation is unknown if absent.",
                       {"event": context, "triage": outputs.get("triage", {})})
 
-            prior = self._history[ip]
+            prior = self._history_for(ip)
             run_agent("correlation", "Incident Correlation Agent",
                       "Compare this event with the supplied recent events for repeated patterns. Do not infer a campaign without evidence.",
                       {"event": context, "recent_events": list(prior),
@@ -313,34 +379,51 @@ class SentinelAgentOrchestrator:
             }
 
     def _worker(self):
-        while not self._stop_event.is_set():
+        # Drain accepted work during shutdown instead of abandoning queued tasks.
+        while True:
+            if self._stop_event.is_set() and self._jobs.empty():
+                break
             try:
-                item = self._jobs.get(timeout=0.5)
+                item = self._jobs.get(timeout=0.25)
             except queue.Empty:
                 continue
             if item is None:
                 self._jobs.task_done()
-                break
+                continue
             context, policy = item
-            self._emit_progress(context, "Sentinel Orchestrator", "started",
-                                "Local investigation worker started.")
-            result = self._investigate(context, policy)
-            final_status = "completed" if result.get("status") == "completed" else "failed"
-            self._emit_progress(context, "Sentinel Orchestrator", final_status,
-                                "Investigation finished." if final_status == "completed"
-                                else "Investigation stopped; no AI response action was taken.")
-            if self._result_callback:
+            self._active_investigation = context.get("investigation_id")
+            try:
+                self._emit_progress(context, "Sentinel Orchestrator", "started",
+                                    "Local investigation worker started.")
                 try:
-                    self._result_callback(result)
-                except Exception:
-                    log.exception("[Sentinel AI] Result callback failed.")
-            self._jobs.task_done()
+                    result = self._investigate(context, policy)
+                except Exception as exc:
+                    log.exception("[Sentinel AI] Unhandled investigation worker error.")
+                    result = {
+                        "id": context.get("investigation_id", ""),
+                        "timestamp": _utc_now(),
+                        "source_ip": context.get("source_ip", "unknown"),
+                        "status": "error",
+                        "error": _safe_text(exc, 300),
+                        "confidence": 0,
+                        "response": {"action": "NO_ACTION", "requires_human_approval": True},
+                    }
+                final_status = "completed" if result.get("status") == "completed" else "failed"
+                self._emit_progress(context, "Sentinel Orchestrator", final_status,
+                                    "Investigation finished." if final_status == "completed"
+                                    else "Investigation stopped; no AI response action was taken.")
+                if self._result_callback:
+                    try:
+                        self._result_callback(result)
+                    except Exception:
+                        log.exception("[Sentinel AI] Result callback failed.")
+                self._jobs_completed += 1
+            finally:
+                self._active_investigation = None
+                self._jobs.task_done()
 
-    def stop(self, timeout: float = 2.0):
+    def stop(self, timeout: float = 10.0):
+        """Stop accepting jobs and allow already accepted jobs to finish."""
         self._stop_event.set()
-        try:
-            self._jobs.put_nowait(None)
-        except queue.Full:
-            pass
         if self._thread.is_alive():
             self._thread.join(timeout=max(0.1, timeout))
