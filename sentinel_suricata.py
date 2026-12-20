@@ -61,6 +61,7 @@ def normalise_eve_alert(event: dict) -> Optional[tuple]:
         "cat": str(alert_data.get("category", "Suricata"))[:80],
         "threat_score": score,
         "action": "ALERT",
+        "advisory_only": True,
         "correlation": {
             "source": "suricata_eve",
             "flow_id": str(event.get("flow_id", ""))[:64],
