@@ -210,7 +210,45 @@
     .soc-hero-top{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 0;position:relative;z-index:2}
     .soc-panel-caption{font:700 10px 'Space Mono',monospace;letter-spacing:1.3px;color:#9bb8b8;text-transform:uppercase}
     .soc-live-label{font:9px 'Space Mono',monospace;color:#19c0ba}
-    .soc-globe-stage{height:320px;position:relative;display:grid;place-items:center;overflow:hidden}
+    .soc-globe-stage{height:clamp(470px,58vh,650px);position:relative;display:grid;place-items:center;overflow:hidden}
+    #soc-globe-webgl{position:absolute;inset:0;opacity:0;transition:opacity .45s ease;pointer-events:auto;touch-action:none}
+    #soc-globe-webgl.ready{opacity:1}
+    #soc-globe-webgl canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+    #soc-globe-webgl canvas:active{cursor:grabbing}
+    .soc-globe-stage.webgl-active #soc-globe-canvas{opacity:0}
+    .soc-globe-overlay{left:22px;top:22px;max-width:225px;padding:15px}
+    .soc-globe-overlay b{font-size:12px}.soc-globe-overlay span{font-size:12px}
+    .soc-globe-hint{font-size:10px}
+    .soc-hero-panel{min-height:590px}
+    .soc-hero-top{padding:18px 22px 0}
+    .soc-ai-bar{margin:0 22px 20px;padding:15px 17px;gap:14px}
+    .soc-ai-bar .soc-orb{width:34px;height:34px;flex-basis:34px}
+    .soc-ai-bar-copy b{font-size:14px}.soc-ai-bar-copy span{font-size:12px}
+    .soc-ai-open{padding:12px 17px;font-size:12px;min-height:42px}
+    .soc-panel-caption,.soc-side-title{font-size:12px}
+    .soc-live-label{font-size:11px}
+    .soc-side-panel{padding:19px}
+    .soc-side-value{font-size:32px}
+    .soc-side-sub{font-size:12px}
+    .soc-risk-grid{gap:10px;margin-top:15px}
+    .soc-risk-cell{padding:12px}
+    .soc-risk-cell b{font-size:21px}.soc-risk-cell span{font-size:11px}
+    .soc-kpi{padding:18px 20px;min-height:130px}
+    .soc-kpi-label{font-size:11px}.soc-kpi-value{font-size:31px;margin-top:16px}
+    .soc-kpi-foot{font-size:11px}
+    .soc-chart-area{height:130px}
+    .soc-log-compact{max-height:210px;min-height:150px}
+    .soc-filter{padding:11px 14px;font-size:11px}
+    .soc-action,.nav-right .nav-btn,.nav-right .sentinel-btn{min-height:44px;padding:10px 14px;font-size:12px}
+    .nav-links a{width:60px;height:54px;min-height:54px;font-size:11px!important}
+    .nav-links a:before{font-size:22px}
+    .nav-right .nav-btn,.nav-right .sentinel-btn{width:60px}
+    #sentinel-command-center{padding-top:22px;padding-bottom:30px}
+    @media(max-width:1100px){.soc-globe-stage{height:clamp(420px,54vh,560px)}.soc-hero-panel{min-height:0}}
+    @media(max-width:650px){.soc-globe-stage{height:380px}.soc-globe-overlay{left:10px;top:10px;padding:10px;max-width:155px}
+      .soc-globe-overlay b,.soc-globe-overlay span{font-size:9px}.soc-globe-hint{font-size:8px}
+      .nav-links a{width:54px;height:50px;min-height:50px}.nav-right .nav-btn,.nav-right .sentinel-btn{width:54px}}
+
     #soc-globe-canvas{width:min(100%,680px);height:100%;display:block;transition:opacity .3s}
     #soc-globe-webgl{position:absolute;inset:0;opacity:0;transition:opacity .35s ease;pointer-events:auto}
     #soc-globe-webgl.ready{opacity:1}
@@ -573,63 +611,189 @@
     });
     globeAngle=(globeAngle+.12)%360;
   }
-  let socGlobeInstance = null;
+  let socThree = null, socScene = null, socCamera = null, socRenderer = null;
+  let socEarthGroup = null, socPointCloud = null, socNetworkGroup = null, socNodeMeshes = [];
+  let socOrbitalGroup = null, socAnimationFrame = 0, socGlobeReady = false;
+  let socDrag = false, socPointer = null, socLastPointer = null, socVelocityX = 0, socVelocityY = 0;
+  let socGlobeScale = 1, socResizeObserver = null;
+  const SOC_EARTH_RADIUS = 2.0;
+  const SOC_HUBS = [
+    {name:"New York",lat:40.7128,lon:-74.006},{name:"London",lat:51.5072,lon:-.1276},
+    {name:"Frankfurt",lat:50.1109,lon:8.6821},{name:"Dubai",lat:25.2048,lon:55.2708},
+    {name:"Mumbai",lat:19.076,lon:72.8777},{name:"Singapore",lat:1.3521,lon:103.8198},
+    {name:"Tokyo",lat:35.6762,lon:139.6503},{name:"Sydney",lat:-33.8688,lon:151.2093},
+    {name:"Sao Paulo",lat:-23.5505,lon:-46.6333},{name:"San Francisco",lat:37.7749,lon:-122.4194}
+  ];
+  function socLatLon(lat,lon,radius) {
+    const phi=(90-lat)*Math.PI/180, theta=(lon+180)*Math.PI/180;
+    return new socThree.Vector3(-radius*Math.sin(phi)*Math.cos(theta),radius*Math.cos(phi),radius*Math.sin(phi)*Math.sin(theta));
+  }
+  function socLoadScript(url,globalName) {
+    return new Promise((resolve,reject)=>{
+      if(window[globalName]){resolve(window[globalName]);return;}
+      const found=[...document.scripts].find(item=>item.src===url);
+      if(found){found.addEventListener("load",()=>resolve(window[globalName]),{once:true});found.addEventListener("error",reject,{once:true});return;}
+      const script=document.createElement("script");script.src=url;script.async=true;
+      script.onload=()=>window[globalName]?resolve(window[globalName]):reject(new Error(globalName+" did not initialize"));
+      script.onerror=()=>reject(new Error("Could not load "+globalName));document.head.appendChild(script);
+    });
+  }
+  function socAddArc(group,start,end,index) {
+    const mid=start.clone().add(end).multiplyScalar(.5).normalize().multiplyScalar(SOC_EARTH_RADIUS*(1.13+(index%3)*.045));
+    const curve=new socThree.QuadraticBezierCurve3(start,mid,end);
+    const geometry=new socThree.TubeGeometry(curve,42,.006,5,false);
+    const material=new socThree.MeshBasicMaterial({color:index%2?0x14b8a6:0x00f0ff,transparent:true,opacity:.48});
+    group.add(new socThree.Mesh(geometry,material));
+  }
+  function socCreateNetwork() {
+    socNetworkGroup=new socThree.Group();socEarthGroup.add(socNetworkGroup);
+    const hubVectors=SOC_HUBS.map(hub=>socLatLon(hub.lat,hub.lon,SOC_EARTH_RADIUS*1.012));
+    const material=new socThree.MeshBasicMaterial({color:0x00f0ff,transparent:true,opacity:.9});
+    SOC_HUBS.forEach((hub,index)=>{
+      const node=new socThree.Mesh(new socThree.SphereGeometry(.025,12,12),material.clone());
+      node.position.copy(hubVectors[index]);socNetworkGroup.add(node);socNodeMeshes.push(node);
+      const halo=new socThree.Mesh(new socThree.SphereGeometry(.052,12,12),
+        new socThree.MeshBasicMaterial({color:0x14b8a6,transparent:true,opacity:.18,wireframe:true}));
+      halo.position.copy(hubVectors[index]);socNetworkGroup.add(halo);socNodeMeshes.push(halo);
+      socAddArc(socNetworkGroup,hubVectors[index],hubVectors[(index+1)%hubVectors.length],index);
+      if(index%2===0)socAddArc(socNetworkGroup,hubVectors[index],hubVectors[(index+3)%hubVectors.length],index+1);
+    });
+    const wireMaterial=new socThree.LineBasicMaterial({color:0x14b8a6,transparent:true,opacity:.19});
+    for(let lat=-60;lat<=60;lat+=30){
+      const pts=[];for(let lon=0;lon<=360;lon+=3)pts.push(socLatLon(lat,lon,SOC_EARTH_RADIUS*1.004));
+      socNetworkGroup.add(new socThree.Line(new socThree.BufferGeometry().setFromPoints(pts),wireMaterial));
+    }
+    for(let lon=0;lon<180;lon+=30){
+      const pts=[];for(let lat=-90;lat<=90;lat+=3)pts.push(socLatLon(lat,lon,SOC_EARTH_RADIUS*1.004));
+      socNetworkGroup.add(new socThree.Line(new socThree.BufferGeometry().setFromPoints(pts),wireMaterial));
+    }
+  }
+  async function socCreateLandParticles() {
+    const [d3,topology]=await Promise.all([
+      socLoadScript("https://cdn.jsdelivr.net/npm/d3-geo@3/dist/d3-geo.min.js","d3"),
+      fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json").then(response=>{if(!response.ok)throw new Error("Land geometry download failed");return response.json();})
+    ]);
+    const topo=await socLoadScript("https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js","topojson");
+    const land=topo.feature(topology,topology.objects.land);
+    const positions=[],colors=[],sizes=[];
+    for(let lat=-82;lat<=82;lat+=2.15){
+      for(let lon=-180;lon<180;lon+=2.15){
+        if(!d3.geoContains(land,[lon,lat]))continue;
+        const p=socLatLon(lat,lon,SOC_EARTH_RADIUS*1.008);
+        positions.push(p.x,p.y,p.z);
+        const shade=(Math.sin((lat+90)*.11+lon*.04)+1)*.5;
+        const color=new socThree.Color().setHSL(.49+shade*.035,.95,.48+shade*.15);
+        colors.push(color.r,color.g,color.b);sizes.push(.014+(shade*.006));
+      }
+    }
+    const geometry=new socThree.BufferGeometry();
+    geometry.setAttribute("position",new socThree.Float32BufferAttribute(positions,3));
+    geometry.setAttribute("color",new socThree.Float32BufferAttribute(colors,3));
+    const material=new socThree.PointsMaterial({size:.022,vertexColors:true,transparent:true,opacity:.96,
+      blending:socThree.AdditiveBlending,depthWrite:false,sizeAttenuation:true});
+    socPointCloud=new socThree.Points(geometry,material);socEarthGroup.add(socPointCloud);
+    const dotCount=positions.length/3;
+    const haloGeometry=new socThree.SphereGeometry(SOC_EARTH_RADIUS*.997,64,64);
+    const haloMaterial=new socThree.ShaderMaterial({transparent:true,side:socThree.BackSide,depthWrite:false,
+      blending:socThree.AdditiveBlending,vertexShader:"varying vec3 vNormal; varying vec3 vView; void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);vNormal=normalize(normalMatrix*normal);vView=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}",
+      fragmentShader:"varying vec3 vNormal; varying vec3 vView; void main(){float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),2.8);gl_FragColor=vec4(0.0,0.85,1.0,rim*.62);}"});
+    socEarthGroup.add(new socThree.Mesh(haloGeometry,haloMaterial));
+    console.info("[Sentinel SOC] Holographic land particle globe ready:",dotCount,"land points");
+  }
+  function socCreateOrbitalRings() {
+    socOrbitalGroup=new socThree.Group();socEarthGroup.add(socOrbitalGroup);
+    [2.42,2.58,2.72].forEach((radius,index)=>{
+      const ring=new socThree.Mesh(new socThree.TorusGeometry(radius,.0025,4,220),
+        new socThree.MeshBasicMaterial({color:index===1?0x00f0ff:0x14b8a6,transparent:true,opacity:index===1?.2:.12}));
+      ring.rotation.x=.35+index*.28;ring.rotation.y=.18+index*.43;socOrbitalGroup.add(ring);
+    });
+  }
+  function socCreateThreatPoints() {
+    const group=new socThree.Group();socEarthGroup.add(group);
+    socGeoPoints().forEach((row,index)=>{
+      const lat=Number(row.latitude??row.lat),lon=Number(row.longitude??row.lon);
+      const pos=socLatLon(lat,lon,SOC_EARTH_RADIUS*1.035);
+      const node=new socThree.Mesh(new socThree.SphereGeometry(.027,10,10),
+        new socThree.MeshBasicMaterial({color:0xff6688,transparent:true}));
+      node.position.copy(pos);node.userData.phase=index*.7;group.add(node);socNodeMeshes.push(node);
+    });
+    group.name="live-threat-points";socEarthGroup.add(group);
+  }
+  function socInitThree() {
+    const host=$("soc-globe-webgl");if(!host||socRenderer)return;
+    const THREE=window.THREE;if(!THREE)return;
+    socThree=THREE;socScene=new THREE.Scene();socScene.background=null;
+    socCamera=new THREE.PerspectiveCamera(38,Math.max(host.clientWidth,1)/Math.max(host.clientHeight,1),.1,100);
+    socCamera.position.set(0,0,8.7);
+    socRenderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance"});
+    socRenderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    socRenderer.setSize(host.clientWidth||640,host.clientHeight||470);
+    socRenderer.setClearColor(0x05080b,0);host.replaceChildren(socRenderer.domElement);
+    socEarthGroup=new THREE.Group();socScene.add(socEarthGroup);
+    const ocean=new THREE.Mesh(new THREE.SphereGeometry(SOC_EARTH_RADIUS,64,64),
+      new THREE.MeshPhongMaterial({color:0x06151d,emissive:0x031018,shininess:24,transparent:true,opacity:.94}));
+    socEarthGroup.add(ocean);
+    socScene.add(new THREE.AmbientLight(0x3a7d89,.7));
+    const key=new THREE.PointLight(0x00eaff,2.2,18);key.position.set(4,3,5);socScene.add(key);
+    const fill=new THREE.PointLight(0x14b8a6,1.2,16);fill.position.set(-4,-1,-4);socScene.add(fill);
+    socCreateNetwork();socCreateOrbitalRings();socCreateThreatPoints();
+    const resize=()=>{
+      if(!socRenderer||!host.clientWidth||!host.clientHeight)return;
+      socCamera.aspect=host.clientWidth/host.clientHeight;socCamera.updateProjectionMatrix();
+      socRenderer.setSize(host.clientWidth,host.clientHeight);
+    };
+    if(window.ResizeObserver){socResizeObserver=new ResizeObserver(resize);socResizeObserver.observe(host);}
+    window.addEventListener("resize",resize);
+    const canvas=socRenderer.domElement;
+    canvas.addEventListener("pointerdown",event=>{socDrag=true;socPointer=event.pointerId;socLastPointer={x:event.clientX,y:event.clientY};canvas.setPointerCapture(event.pointerId);});
+    canvas.addEventListener("pointermove",event=>{
+      if(!socDrag||event.pointerId!==socPointer)return;
+      const dx=event.clientX-socLastPointer.x,dy=event.clientY-socLastPointer.y;
+      socEarthGroup.rotation.y+=dx*.006;socEarthGroup.rotation.x=Math.max(-.65,Math.min(.65,socEarthGroup.rotation.x+dy*.004));
+      socVelocityX=dx*.0004;socVelocityY=dy*.0003;socLastPointer={x:event.clientX,y:event.clientY};
+    });
+    const stopDrag=event=>{if(event.pointerId===socPointer){socDrag=false;socPointer=null;}};
+    canvas.addEventListener("pointerup",stopDrag);canvas.addEventListener("pointercancel",stopDrag);
+    canvas.addEventListener("wheel",event=>{event.preventDefault();socGlobeScale=Math.max(.78,Math.min(1.35,socGlobeScale+(event.deltaY>0?-.06:.06)));socCamera.position.z=8.7/socGlobeScale;},{passive:false});
+    socGlobeReady=true;host.classList.add("ready");host.closest(".soc-globe-stage")?.classList.add("webgl-active");
+    socCreateLandParticles().catch(error=>console.warn("[Sentinel SOC] Land particle layer unavailable; dark globe and network overlay retained.",error));
+    syncSocGlobeThree();
+    animateThreeGlobe();
+  }
+  function syncSocGlobeThree() {
+    if(!socEarthGroup)return;
+    const group=socEarthGroup.getObjectByName("live-threat-points");if(!group)return;
+    group.clear();
+    socGeoPoints().forEach((row,index)=>{
+      const pos=socLatLon(Number(row.latitude??row.lat),Number(row.longitude??row.lon),SOC_EARTH_RADIUS*1.035);
+      const node=new socThree.Mesh(new socThree.SphereGeometry(.027,10,10),
+        new socThree.MeshBasicMaterial({color:0xff6688,transparent:true}));
+      node.position.copy(pos);node.userData.phase=index*.7;group.add(node);
+    });
+  }
+  function animateThreeGlobe() {
+    if(!socRenderer)return;
+    socAnimationFrame=requestAnimationFrame(animateThreeGlobe);
+    const t=performance.now()*.001;
+    if(!socDrag){
+      socEarthGroup.rotation.y+=.00085+socVelocityX;socEarthGroup.rotation.x+=(0-socEarthGroup.rotation.x)*.002;
+      socVelocityX*=.94;socVelocityY*=.94;
+    }
+    socNodeMeshes.forEach((node,index)=>{const pulse=1+Math.sin(t*2.1+(node.userData.phase||index))*.24;node.scale.setScalar(pulse);});
+    const live=socEarthGroup.getObjectByName("live-threat-points");
+    if(live)live.children.forEach(node=>{const pulse=1+Math.sin(t*3+(node.userData.phase||0))*.65;node.scale.setScalar(pulse);});
+    if(socOrbitalGroup)socOrbitalGroup.rotation.z=Math.sin(t*.12)*.035;
+    socRenderer.render(socScene,socCamera);
+  }
   function socGeoPoints() {
     return (Array.isArray(window._geoAllRows)?window._geoAllRows:[]).filter(row =>
-      row && Number.isFinite(Number(row.latitude ?? row.lat)) &&
-      Number.isFinite(Number(row.longitude ?? row.lon))).slice(-250);
+      row && Number.isFinite(Number(row.latitude??row.lat)) && Number.isFinite(Number(row.longitude??row.lon))).slice(-250);
   }
-  function syncSocGlobe() {
-    if (!socGlobeInstance) return;
-    try { socGlobeInstance.pointsData(socGeoPoints()); } catch (_) {}
-  }
-  function createSocGlobe3D() {
-    const host = $("soc-globe-webgl");
-    if (!host || !window.Globe || socGlobeInstance) return !!socGlobeInstance;
-    try {
-      socGlobeInstance = window.Globe({animateIn:true,waitForGlobeReady:true})(host)
-        .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
-        .bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png")
-        .backgroundImageUrl("https://unpkg.com/three-globe/example/img/night-sky.png")
-        .showAtmosphere(true).atmosphereColor("#39c9e8").atmosphereAltitude(.19)
-        .showGraticules(true)
-        .pointLat(d => Number(d.latitude ?? d.lat)).pointLng(d => Number(d.longitude ?? d.lon))
-        .pointColor(() => "#ff718b").pointAltitude(.025).pointRadius(.22)
-        .pointLabel(d => String(d.ip || d.city || d.country_name || "GeoIP source"));
-      const resize = () => {
-        if (socGlobeInstance && host.clientWidth && host.clientHeight) {
-          socGlobeInstance.width(host.clientWidth).height(host.clientHeight);
-        }
-      };
-      resize();
-      socGlobeInstance.controls().autoRotate = true;
-      socGlobeInstance.controls().autoRotateSpeed = .42;
-      socGlobeInstance.pointOfView({lat:18,lng:12,altitude:2.25},0);
-      host.classList.add("ready");
-      const stage = host.closest(".soc-globe-stage");
-      if (stage) stage.classList.add("webgl-active");
-      syncSocGlobe();
-      window.addEventListener("resize",resize);
-      return true;
-    } catch (error) {
-      console.warn("[Sentinel SOC] 3D overview globe unavailable; using canvas fallback.",error);
-      socGlobeInstance = null;
-      return false;
-    }
-  }
+  function syncSocGlobe() { syncSocGlobeThree(); }
   function loadSocGlobe3D() {
-    if (window.Globe) { createSocGlobe3D(); return; }
-    const existing = document.querySelector('script[src*="globe.gl@2.41.12"]');
-    if (existing) {
-      existing.addEventListener("load",createSocGlobe3D,{once:true});
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://unpkg.com/globe.gl@2.41.12/dist/globe.gl.min.js";
-    script.async = true;
-    script.onload = createSocGlobe3D;
-    script.onerror = () => console.warn("[Sentinel SOC] Globe.gl CDN unavailable; using animated canvas fallback.");
-    document.head.appendChild(script);
+    Promise.all([
+      socLoadScript("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js","THREE")
+    ]).then(socInitThree).catch(error=>console.warn("[Sentinel SOC] Three.js unavailable; using 2D fallback.",error));
   }
   let globeFrame=0;
   function animateGlobe(){drawGlobe();globeFrame=requestAnimationFrame(animateGlobe);}
