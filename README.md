@@ -13,7 +13,8 @@
 
 1. [Project Introduction](#-project-introduction)
 2. [Features](#-features)
-3. [Installation Guide](#-installation-guide)
+3. [Sentinel AI](#-sentinel-ai)
+4. [Installation Guide](#-installation-guide)
 4. [GeoLite2 Setup](#-geolite2-setup)
 5. [Running the Tool](#-running-the-tool)
 6. [Dashboard Overview](#-dashboard-overview)
@@ -111,6 +112,33 @@ A full-featured desktop GUI — built with PyQt6 and an embedded WebEngine brows
 | **JSON Structured Log** | `logs/ipds_structured.jsonl` — machine-readable, `WARNING`+ events |
 | **Suricata EVE Log** | `logs/ipds_eve.jsonl` — fully Suricata EVE-compatible, SIEM-ready |
 | **SIEM Integration** | ELK Stack, Splunk, Graylog, and any JSONL-ingestible SIEM supported |
+
+---
+
+## 🧠 Sentinel AI
+
+Sentinel AI adds a local, advisory investigation workflow to the existing IPDS
+detection and response engine.
+
+- **Local multi-agent analysis:** Optional Ollama-backed triage, log analysis,
+  supplied-context threat assessment, event correlation, and response
+  recommendations.
+- **Deterministic behaviour alerts:** Bounded per-source heuristics flag
+  possible TCP/UDP port scans and unusually high packet bursts. These alerts
+  are advisory and do not directly block traffic.
+- **Optional Suricata EVE ingestion:** Read-only tailing of a local
+  `eve.json` file. Enable it in Sentinel settings and configure the file path.
+  It is disabled by default.
+- **Operational health:** Shows Sentinel worker state, actual Ollama inference
+  availability, queue pressure, packet-buffer status, and Suricata tailer state.
+- **Safer persistence:** SQLite WAL mode and batched packet writes reduce
+  per-packet commit overhead; pending rows are flushed during orderly shutdown.
+- **AI safety boundary:** Ollama receives supplied telemetry only and has no
+  shell, firewall, scanning, or arbitrary tool access. AI recommendations do
+  not independently execute firewall actions.
+
+See [SENTINEL_UPGRADE.md](SENTINEL_UPGRADE.md) for setup, settings, limitations,
+and troubleshooting.
 
 ---
 
