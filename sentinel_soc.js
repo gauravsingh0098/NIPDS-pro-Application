@@ -740,7 +740,7 @@
   const socLiveThreats = [];
   const SOC_THREAT_TTL = 9000;
   const SOC_SEVERITY = {critical:0xff3b5c,high:0xff3b5c,medium:0xf59e0b,suspicious:0xf59e0b,blocked:0x00f0ff,normal:0x00f0ff,low:0x00f0ff};
-  let socDemoTimer = null, socDemoEnabled = false, socThreatSocket = null, socRaycaster = null, socPointerNdc = null;
+  let socDemoTimer = null, socDemoEnabled = false, socThreatSocket = null, socRaycaster = null, socPointerNdc = null, socInteractionUntil = 0;
   const socThreatTooltip = () => $("soc-threat-tooltip");
   function socThreatColor(severity){return SOC_SEVERITY[String(severity||"medium").toLowerCase()] ?? SOC_SEVERITY.medium;}
   function socThreatLabel(severity){return String(severity||"MEDIUM").toUpperCase();}
@@ -770,7 +770,7 @@
       const star=new socThree.Group();star.position.copy(point);
       const core=new socThree.Mesh(new socThree.SphereGeometry(.035,12,12),new socThree.MeshBasicMaterial({color}));
       const halo=new socThree.Mesh(new socThree.SphereGeometry(.07,12,12),new socThree.MeshBasicMaterial({color,transparent:true,opacity:.2,wireframe:true}));
-      star.add(core,halo);star.userData.threat=true;socEarthGroup.add(star);nodes.push(star);
+      star.add(core,halo);star.userData.threat=true;star.userData.threatInfo={...input,severity};socEarthGroup.add(star);nodes.push(star);
       const ripple=new socThree.Mesh(new socThree.TorusGeometry(.065,.003,5,36),
         new socThree.MeshBasicMaterial({color,transparent:true,opacity:.75,depthWrite:false}));
       ripple.position.copy(point.clone().multiplyScalar(1.002));ripple.quaternion.setFromUnitVectors(new socThree.Vector3(0,0,1),point.clone().normalize());
@@ -816,11 +816,12 @@
       const targets=[];socLiveThreats.forEach(item=>targets.push(item.arc,...item.nodes));
       const hit=socRaycaster.intersectObjects(targets,true)[0],tip=socThreatTooltip();
       if(hit){
+        socInteractionUntil=performance.now()+3000;
         const info=hit.object.userData.threatInfo||hit.object.parent?.userData.threatInfo||socLiveThreats.find(item=>item.arc===hit.object||item.nodes.includes(hit.object.parent))?.info;
         if(info&&tip){tip.innerHTML=socThreatDetails(info);tip.style.left=Math.min(event.clientX-rect.left+14,Math.max(8,rect.width-285))+"px";tip.style.top=Math.max(8,event.clientY-rect.top-20)+"px";tip.classList.add("show");}
       }else if(tip)tip.classList.remove("show");
     });
-    canvas.addEventListener("pointerleave",()=>socThreatTooltip()?.classList.remove("show"));
+    canvas.addEventListener("pointerleave",()=>{socThreatTooltip()?.classList.remove("show");socInteractionUntil=performance.now()+3000;});
   }
   function socDemoThreat(){
     const starts=[{lat:37.77,lng:-122.42,ip:"198.51.100.24",country:"United States"},{lat:51.5,lng:-.12,ip:"203.0.113.41",country:"United Kingdom"},{lat:35.68,lng:139.69,ip:"192.0.2.87",country:"Japan"},{lat:55.75,lng:37.62,ip:"198.51.100.62",country:"Demo region"},{lat:-23.55,lng:-46.63,ip:"203.0.113.19",country:"Brazil"}];
@@ -873,11 +874,11 @@
     window.addEventListener("resize",resize);
     const canvas=socRenderer.domElement;
     socBindThreatHover(canvas);
-    canvas.addEventListener("pointerdown",event=>{socDrag=true;socPointer=event.pointerId;socLastPointer={x:event.clientX,y:event.clientY};canvas.setPointerCapture(event.pointerId);});
+    canvas.addEventListener("pointerdown",event=>{socDrag=true;socInteractionUntil=performance.now()+3000;socPointer=event.pointerId;socLastPointer={x:event.clientX,y:event.clientY};canvas.setPointerCapture(event.pointerId);});
     canvas.addEventListener("pointermove",event=>{
       if(!socDrag||event.pointerId!==socPointer)return;
       const dx=event.clientX-socLastPointer.x,dy=event.clientY-socLastPointer.y;
-      socEarthGroup.rotation.y+=dx*.006;socEarthGroup.rotation.x=Math.max(-.65,Math.min(.65,socEarthGroup.rotation.x+dy*.004));
+      socInteractionUntil=performance.now()+3000;socEarthGroup.rotation.y+=dx*.006;socEarthGroup.rotation.x=Math.max(-.65,Math.min(.65,socEarthGroup.rotation.x+dy*.004));
       socVelocityX=dx*.0004;socVelocityY=dy*.0003;socLastPointer={x:event.clientX,y:event.clientY};
     });
     const stopDrag=event=>{if(event.pointerId===socPointer){socDrag=false;socPointer=null;setTimeout(()=>{if(!socDrag)socVelocityX=0;},3000);}};
@@ -905,7 +906,7 @@
     socAnimationFrame=requestAnimationFrame(animateThreeGlobe);
     const t=performance.now()*.001;
     socUpdateThreats(performance.now());
-    if(!socDrag){
+    if(!socDrag && performance.now()>socInteractionUntil){
       socEarthGroup.rotation.y+=.00055+socVelocityX;socEarthGroup.rotation.x+=(0-socEarthGroup.rotation.x)*.002;
       socVelocityX*=.94;socVelocityY*=.94;
     }
