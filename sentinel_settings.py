@@ -1,0 +1,93 @@
+"""Persistent Sentinel automation policy settings for IPDS Pro.
+
+This module stores operator-selected controls. It does not execute arbitrary
+commands or grant an LLM direct system access.
+"""
+from __future__ import annotations
+
+import json
+import os
+from copy import deepcopy
+from threading import RLock
+
+DEFAULTS = {
+    "ai_enabled": False,
+    "mode": "assisted",
+    "auto_investigate": True,
+    "auto_block": False,
+    "min_confidence": 90,
+    "min_threat_score": 80,
+    "temporary_block_minutes": 5,
+    "agents": {
+        "triage": True,
+        "log_analysis": True,
+        "threat_intel": True,
+        "correlation": True,
+        "response": False,
+    },
+}
+
+class SentinelSettings:
+    """Thread-safe, validated JSON settings store."""
+
+    def __init__(self, path: str = "config/sentinel_settings.json"):
+        self.path = path
+        self._lock = RLock()
+        self._settings = deepcopy(DEFAULTS)
+        self._load()
+
+    def _load(self):
+        with self._lock:
+            try:
+                with open(self.path, "r", encoding="utf-8") as fh:
+                    saved = json.load(fh)
+                self._merge(saved)
+            except FileNotFoundError:
+                self._save()
+            except (OSError, ValueError, TypeError) as exc:
+                # Fail closed: keep safe defaults if the settings file is invalid.
+                print(f"[Sentinel] Settings load failed; safe defaults active: {exc}")
+
+    def _merge(self, incoming):
+        if not isinstance(incoming, dict):
+            return
+        for key in ("ai_enabled", "auto_investigate", "auto_block"):
+            if isinstance(incoming.get(key), bool):
+                self._settings[key] = incoming[key]
+        if incoming.get("mode") in ("manual", "assisted", "autonomous"):
+            self._settings["mode"] = incoming["mode"]
+        for key, low, high in (
+            ("min_confidence", 50, 100),
+            ("min_threat_score", 50, 100),
+            ("temporary_block_minutes", 1, 60),
+        ):
+            value = incoming.get(key)
+            if isinstance(value, int) and not isinstance(value, bool):
+                self._settings[key] = max(low, min(high, value))
+        agents = incoming.get("agents")
+        if isinstance(agents, dict):
+            for name in DEFAULTS["agents"]:
+                if isinstance(agents.get(name), bool):
+                    self._settings["agents"][name] = agents[name]
+        # Response automation is fail-closed unless autonomous mode is selected.
+        if self._settings["mode"] != "autonomous":
+            self._settings["auto_block"] = False
+
+    def get(self):
+        with self._lock:
+            return deepcopy(self._settings)
+
+    def update(self, incoming):
+        with self._lock:
+            self._merge(incoming)
+            self._save()
+            return self.get()
+
+    def _save(self):
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        temp = self.path + ".tmp"
+        with open(temp, "w", encoding="utf-8") as fh:
+            json.dump(self._settings, fh, indent=2)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(temp, self.path)
