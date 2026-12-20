@@ -66,6 +66,21 @@ class SentinelAgentUnitTests(unittest.TestCase):
         finally:
             orchestrator.stop()
 
+    def test_model_health_starts_unknown_and_tracks_success(self):
+        orchestrator = __import__("sentinel_agents").SentinelAgentOrchestrator(lambda: {})
+        try:
+            self.assertEqual(orchestrator.health()["model_status"], "unknown")
+            orchestrator._set_model_state("available")
+            health = orchestrator.health()
+            self.assertEqual(health["model_status"], "available")
+            self.assertIsNotNone(health["model_last_success"])
+            orchestrator._set_model_state("unavailable", "connection refused")
+            health = orchestrator.health()
+            self.assertEqual(health["model_status"], "unavailable")
+            self.assertEqual(health["model_last_error"], "connection refused")
+        finally:
+            orchestrator.stop()
+
     def test_progress_callback_receives_safe_event(self):
         events = []
         orchestrator = __import__("sentinel_agents").SentinelAgentOrchestrator(
