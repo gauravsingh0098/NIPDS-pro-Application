@@ -50,6 +50,28 @@ class SentinelBehaviorTests(unittest.TestCase):
             }))
         self.assertEqual(len(findings), 1)
 
+    def test_detects_high_packet_burst(self):
+        analyzer, _ = self.make_analyzer()
+        findings = []
+        for _ in range(50):
+            findings.extend(analyzer.observe({
+                "src": "198.51.100.20", "proto": "UDP", "dport": 53
+            }))
+        burst = [item for item in findings if item["sid"] == "SENTINEL-BEHAVIOR-BURST"]
+        self.assertEqual(len(burst), 1)
+        self.assertEqual(burst[0]["action"], "ALERT")
+        self.assertEqual(burst[0]["correlation"]["observed_packets"], 50)
+
+    def test_old_events_expire_from_detection_window(self):
+        analyzer, now = self.make_analyzer()
+        for port in range(1000, 1004):
+            analyzer.observe({"src": "203.0.113.9", "proto": "TCP", "dport": port})
+        now[0] += 31.0
+        findings = analyzer.observe({
+            "src": "203.0.113.9", "proto": "TCP", "dport": 1004
+        })
+        self.assertEqual(findings, [])
+
     def test_source_memory_is_bounded(self):
         analyzer, _ = self.make_analyzer(max_sources=32)
         for i in range(100):
