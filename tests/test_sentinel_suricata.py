@@ -35,6 +35,7 @@ class SuricataEveTests(unittest.TestCase):
         self.assertEqual(packet["dport"], 443)
         self.assertEqual(alert["sev"], "HIGH")
         self.assertEqual(alert["action"], "ALERT")
+        self.assertTrue(alert["advisory_only"])
         self.assertEqual(alert["sid"], "SURICATA-2100001")
         self.assertEqual(alert["correlation"]["source"], "suricata_eve")
 
