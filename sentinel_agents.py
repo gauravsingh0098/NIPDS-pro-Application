@@ -29,7 +29,7 @@ def _utc_now() -> str:
 def _safe_text(value, limit: int = 500) -> str:
     text = str(value if value is not None else "")
     # Strip control characters and cap untrusted packet/log content.
-    text = "".join(ch for ch in text if ch.isprintable() or ch in "\\n\\t")
+    text = "".join(ch for ch in text if ch.isprintable() or ch in "\n\t")
     return text[:limit]
 
 
