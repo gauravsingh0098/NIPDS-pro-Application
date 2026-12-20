@@ -86,6 +86,8 @@ class SentinelAgentOrchestrator:
         self._jobs = queue.Queue(maxsize=100)
         self._stop_event = threading.Event()
         self._history = defaultdict(lambda: deque(maxlen=12))
+        self._last_submitted = {}
+        self._submit_lock = threading.Lock()
         self._thread = threading.Thread(
             target=self._worker, name="SentinelOllamaWorker", daemon=True
         )
@@ -111,6 +113,21 @@ class SentinelAgentOrchestrator:
             "threat_score": alert.get("threat_score", 0),
             "packet_payload_excerpt": _safe_text(packet.get("payload"), 300),
         }
+        # Deduplicate identical source/category/signature alerts briefly so
+        # a burst cannot flood the local model queue.
+        dedupe_key = (context["source_ip"], context["category"], context["signature"])
+        now = time.monotonic()
+        with self._submit_lock:
+            last = self._last_submitted.get(dedupe_key, 0.0)
+            if now - last < 8.0:
+                return False
+            self._last_submitted[dedupe_key] = now
+            if len(self._last_submitted) > 2000:
+                cutoff = now - 60.0
+                self._last_submitted = {
+                    key: stamp for key, stamp in self._last_submitted.items()
+                    if stamp >= cutoff
+                }
         try:
             self._jobs.put_nowait((context, dict(policy)))
             return True
