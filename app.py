@@ -1406,18 +1406,12 @@ class IPDSWindow(QMainWindow):
                     except Exception as exc:
                         log.error(f"[GeoTrack] on_attack error for {src_ip_for_geo}: {exc}")
 
-            # Existing IPDS IPS response remains available. Sentinel adds a
-            # separate, policy-gated temporary response path; it never asks the
-            # LLM to run shell commands or create permanent firewall rules.
-            policy = self.sentinel_settings.get()
-            severity_confidence = {"CRITICAL": 98, "HIGH": 92, "MEDIUM": 75, "LOW": 55}
-            estimated_confidence = severity_confidence.get(a.get("sev", "LOW"), 50)
-            score = float(a.get("threat_score", 0) or 0)
-            src_ip = p.get("src", "")
-
             # Sentinel's Ollama agents are advisory in this phase. They do not
             # execute firewall actions; the legacy IPDS IPS engine below keeps
             # its existing signature-driven behaviour.
+            policy = self.sentinel_settings.get()
+            src_ip = p.get("src", "")
+
             # Preserve the original IPS mode behaviour for existing IPDS users.
             # In Sentinel autonomous mode, cap engine permanent-block requests
             # to temporary blocks; permanent firewall changes stay out of scope.
