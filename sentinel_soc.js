@@ -514,7 +514,8 @@
     const host = $("soc-activity-chart");
     if (!host) return;
     const now = Date.now(), buckets = new Array(12).fill(0);
-    logs.forEach(item => {
+    const telemetryLogs = logs.filter(item => !item.querySelector(".soc-log-title")?.textContent.includes("Sentinel UI online"));
+    telemetryLogs.forEach(item => {
       const raw = item.querySelector(".soc-log-time")?.textContent || "";
       const parsed = new Date();
       const parts = raw.split(":").map(Number);
@@ -524,7 +525,7 @@
       if (age < 12) buckets[11-age] += 1;
     });
     const max = Math.max(1,...buckets);
-    if (!logs.length) { host.innerHTML = '<div class="soc-chart-empty">No alert history received yet</div>'; return; }
+    if (!telemetryLogs.length) { host.innerHTML = '<div class="soc-chart-empty">No alert history received yet</div>'; return; }
     host.innerHTML = buckets.map((value,index) =>
       '<div class="soc-chart-bar" title="'+value+' events" style="height:'+Math.max(3,(value/max)*88)+'%"></div>'
     ).join("");
