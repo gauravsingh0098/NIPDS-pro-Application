@@ -133,11 +133,7 @@ class SentinelAgentOrchestrator:
 
     def _investigate(self, context: dict, policy: dict) -> dict:
         started = time.monotonic()
-        client = OllamaClient(
-            policy.get("ollama_base_url", "http://127.0.0.1:11434"),
-            policy.get("ollama_model", "qwen2.5:3b"),
-            policy.get("ollama_timeout_seconds", 45),
-        )
+        client = None
         agents = policy.get("agents", {})
         timeline = []
         outputs = {}
@@ -148,13 +144,22 @@ class SentinelAgentOrchestrator:
                 return
             result = self._ask(client, role, task, inputs)
             outputs[key] = result
+            try:
+                confidence = max(0, min(100, int(result.get("confidence", 0) or 0)))
+            except (TypeError, ValueError):
+                confidence = 0
             timeline.append({
                 "agent": role, "status": "completed", "timestamp": _utc_now(),
                 "summary": _safe_text(result.get("summary", "Analysis completed."), 500),
-                "confidence": max(0, min(100, int(result.get("confidence", 0) or 0))),
+                "confidence": confidence,
             })
 
         try:
+            client = OllamaClient(
+                policy.get("ollama_base_url", "http://127.0.0.1:11434"),
+                policy.get("ollama_model", "qwen2.5:3b"),
+                policy.get("ollama_timeout_seconds", 45),
+            )
             timeline.append({"agent": "Investigation Planner", "status": "started",
                              "timestamp": _utc_now(),
                              "summary": "Building a telemetry-only investigation plan."})
