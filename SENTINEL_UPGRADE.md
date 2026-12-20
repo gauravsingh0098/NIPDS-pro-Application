@@ -24,7 +24,8 @@ application and packet detection engine.
   response recommendation.
 - The global threat map remains the existing Geo Intelligence view and is
   accessible from the command center; it continues to use the existing GeoIP
-  data pipeline.
+  data pipeline. Synthetic fallback GeoIP records are disabled so the map
+  displays only telemetry supplied by Python.
 - Sentinel settings can be opened and closed independently of the AI master
   switch, including outside-click and Escape-key dismissal.
 - Linux interface discovery uses Scapy's portable interface APIs; Windows
@@ -76,6 +77,13 @@ The Python application talks to the local API on port 11434.
 5. Enable AI automation and automatic investigation. Start with Assisted mode.
 6. Generate a controlled lab alert and review the investigation feed and
    `logs/sentinel_investigations.jsonl`.
+
+Run the local validation suite before using the updated branch:
+
+```bash
+python -m py_compile app.py sentinel_agents.py sentinel_settings.py
+.venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
+```
 
 The first settings save creates the config directory/file. Runtime settings and
 investigation logs are ignored by Git.
