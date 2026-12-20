@@ -387,6 +387,7 @@
           <div class="soc-worker-health" id="soc-worker-health" data-state="unknown">
             <span>AI WORKER · <b id="soc-worker-state">WAITING FOR TELEMETRY</b></span>
             <span>OLLAMA · <b id="soc-model-state">UNKNOWN</b></span>
+            <span>SURICATA · <b id="soc-suricata-state">DISABLED</b></span>
             <span>QUEUE · <b id="soc-worker-queue">—</b></span>
             <span>DROPPED · <b id="soc-worker-dropped">—</b></span>
             <span>DB PENDING · <b id="soc-db-pending">—</b></span>
@@ -534,6 +535,12 @@
     const modelStatus = String(health.model_status || "unknown").toLowerCase();
     if ($("soc-model-state")) $("soc-model-state").textContent =
       modelStatus === "available" ? "ONLINE" : modelStatus === "unavailable" ? "OFFLINE" : "UNKNOWN";
+    const suricata = health.suricata && typeof health.suricata === "object"
+      ? health.suricata : {};
+    if ($("soc-suricata-state")) $("soc-suricata-state").textContent =
+      !suricata.enabled ? "DISABLED" :
+      suricata.running && suricata.status === "watching" ? "WATCHING" :
+      suricata.running ? String(suricata.status || "STARTING").toUpperCase() : "STOPPED";
     if ($("soc-worker-queue")) $("soc-worker-queue").textContent =
       String(Number(health.queue_depth) || 0) + "/" + String(Number(health.queue_capacity) || 0);
     if ($("soc-worker-dropped")) $("soc-worker-dropped").textContent =
