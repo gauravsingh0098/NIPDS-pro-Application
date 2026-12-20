@@ -422,8 +422,20 @@ class SentinelAgentOrchestrator:
                 self._active_investigation = None
                 self._jobs.task_done()
 
-    def stop(self, timeout: float = 10.0):
-        """Stop accepting jobs and allow already accepted jobs to finish."""
+    def stop(self, timeout: float = 2.0):
+        """Stop promptly; cancel queued jobs and wait briefly for the active job."""
         self._stop_event.set()
+        cancelled = 0
+        while True:
+            try:
+                self._jobs.get_nowait()
+            except queue.Empty:
+                break
+            else:
+                self._jobs.task_done()
+                cancelled += 1
+        if cancelled:
+            self._jobs_dropped += cancelled
+            log.info("[Sentinel AI] Cancelled %s queued investigation(s) during shutdown.", cancelled)
         if self._thread.is_alive():
             self._thread.join(timeout=max(0.1, timeout))
