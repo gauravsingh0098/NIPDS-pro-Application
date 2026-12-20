@@ -752,21 +752,25 @@
   }
   function addLiveThreat(input){
     if(!socThree||!socEarthGroup||!input||typeof input!=="object")return false;
-    const values=["startLat","startLng","endLat","endLng"].map(key=>Number(input[key]));
-    if(!values.every(Number.isFinite)||Math.abs(values[0])>90||Math.abs(values[2])>90||Math.abs(values[1])>180||Math.abs(values[3])>180)return false;
-    const [startLat,startLng,endLat,endLng]=values;
+    const startLat=Number(input.startLat),startLng=Number(input.startLng);
+    if(!Number.isFinite(startLat)||!Number.isFinite(startLng)||Math.abs(startLat)>90||Math.abs(startLng)>180)return false;
+    const endLat=Number(input.endLat),endLng=Number(input.endLng);
+    const hasEnd=Number.isFinite(endLat)&&Number.isFinite(endLng)&&Math.abs(endLat)<=90&&Math.abs(endLng)<=180;
     const severity=String(input.severity||"medium").toLowerCase(),color=socThreatColor(severity);
     const start=socLatLon(startLat,startLng,SOC_EARTH_RADIUS*1.018);
-    const end=socLatLon(endLat,endLng,SOC_EARTH_RADIUS*1.018);
-    const mid=start.clone().add(end).multiplyScalar(.5).normalize().multiplyScalar(SOC_EARTH_RADIUS*(1.18+Math.min(start.distanceTo(end)*.06,.32)));
-    const curve=new socThree.QuadraticBezierCurve3(start,mid,end);
-    const arc=new socThree.Mesh(new socThree.TubeGeometry(curve,64,.008,5,false),
-      new socThree.MeshBasicMaterial({color,transparent:true,opacity:.48,depthWrite:false}));
-    arc.userData.threat=true;
-    const beam=new socThree.Mesh(new socThree.SphereGeometry(.035,12,12),
-      new socThree.MeshBasicMaterial({color,transparent:true,opacity:1}));
+    const end=hasEnd?socLatLon(endLat,endLng,SOC_EARTH_RADIUS*1.018):null;
+    let curve=null,arc=null,beam=null;
+    if(hasEnd){
+      const mid=start.clone().add(end).multiplyScalar(.5).normalize().multiplyScalar(SOC_EARTH_RADIUS*(1.18+Math.min(start.distanceTo(end)*.06,.32)));
+      curve=new socThree.QuadraticBezierCurve3(start,mid,end);
+      arc=new socThree.Mesh(new socThree.TubeGeometry(curve,64,.008,5,false),
+        new socThree.MeshBasicMaterial({color,transparent:true,opacity:.48,depthWrite:false}));
+      arc.userData.threat=true;
+      beam=new socThree.Mesh(new socThree.SphereGeometry(.035,12,12),
+        new socThree.MeshBasicMaterial({color,transparent:true,opacity:1}));
+    }
     const nodes=[],ripples=[];
-    [start,end].forEach((point,index)=>{
+    (hasEnd?[start,end]:[start]).forEach((point,index)=>{
       const star=new socThree.Group();star.position.copy(point);
       const core=new socThree.Mesh(new socThree.SphereGeometry(.035,12,12),new socThree.MeshBasicMaterial({color}));
       const halo=new socThree.Mesh(new socThree.SphereGeometry(.07,12,12),new socThree.MeshBasicMaterial({color,transparent:true,opacity:.2,wireframe:true}));
@@ -776,8 +780,10 @@
       ripple.position.copy(point.clone().multiplyScalar(1.002));ripple.quaternion.setFromUnitVectors(new socThree.Vector3(0,0,1),point.clone().normalize());
       ripple.userData.phase=index*.5;socEarthGroup.add(ripple);ripples.push(ripple);
     });
-    arc.userData.threatInfo=beam.userData.threatInfo={...input,severity};
-    socEarthGroup.add(arc,beam);
+    if(arc&&beam){
+      arc.userData.threatInfo=beam.userData.threatInfo={...input,severity};
+      socEarthGroup.add(arc,beam);
+    }
     const item={arc,beam,nodes,ripples,curve,created:performance.now(),info:{...input,severity},color};
     socLiveThreats.push(item);
     while(socLiveThreats.length>48){const old=socLiveThreats.shift();socThreatDispose(old);}
@@ -789,10 +795,10 @@
       const item=socLiveThreats[i],age=now-item.created;
       if(age>SOC_THREAT_TTL){socThreatDispose(item);socLiveThreats.splice(i,1);continue;}
       const progress=(age%2600)/2600;
-      item.beam.position.copy(item.curve.getPoint(progress));
+      if(item.beam&&item.curve)item.beam.position.copy(item.curve.getPoint(progress));
       const fade=Math.min(1,(SOC_THREAT_TTL-age)/1800);
-      item.arc.material.opacity=.48*fade;
-      item.beam.material.opacity=fade;
+      if(item.arc)item.arc.material.opacity=.48*fade;
+      if(item.beam)item.beam.material.opacity=fade;
       item.nodes.forEach((node,index)=>node.scale.setScalar(1+.18*Math.sin(now*.006+index)));
       item.ripples.forEach((ring,index)=>{
         const phase=((age/1450+index*.5)%1),scale=.8+phase*3.1;
@@ -804,7 +810,7 @@
     const esc=value=>String(value??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
     return '<div><span class="threat-severity" style="color:#'+socThreatColor(info.severity).toString(16).padStart(6,"0")+'">'+esc(socThreatLabel(info.severity))+'</span> · '+esc(info.type||"Suspicious activity")+'</div>'+
       '<div>'+esc(info.sourceIp||"Unknown source")+' · '+esc(info.sourceCountry||"Country unavailable")+'</div>'+
-      '<div>→ '+esc(info.targetLocation||((Number(info.endLat).toFixed(2))+', '+(Number(info.endLng).toFixed(2))))+'</div>'+
+      '<div>→ '+esc(info.targetLocation||(Number.isFinite(Number(info.endLat))&&Number.isFinite(Number(info.endLng))?Number(info.endLat).toFixed(2)+', '+Number(info.endLng).toFixed(2):"Destination coordinates unavailable"))+'</div>'+
       '<div>TIME · '+esc(info.timestamp||new Date().toLocaleTimeString())+'</div>';
   }
   function socBindThreatHover(canvas){
@@ -813,7 +819,7 @@
       if(socDrag)return;
       const rect=canvas.getBoundingClientRect();socPointerNdc.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
       socRaycaster.setFromCamera(socPointerNdc,socCamera);
-      const targets=[];socLiveThreats.forEach(item=>targets.push(item.arc,...item.nodes));
+      const targets=[];socLiveThreats.forEach(item=>targets.push(...(item.arc?[item.arc]:[]),...item.nodes));
       const hit=socRaycaster.intersectObjects(targets,true)[0],tip=socThreatTooltip();
       if(hit){
         socInteractionUntil=performance.now()+3000;
