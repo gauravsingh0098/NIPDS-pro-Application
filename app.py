@@ -1579,7 +1579,8 @@ class IPDSWindow(QMainWindow):
             # Preserve the original IPS mode behaviour for existing IPDS users.
             # In Sentinel autonomous mode, cap engine permanent-block requests
             # to temporary blocks; permanent firewall changes stay out of scope.
-            if self.ips_mode or a["action"] in ("PERM_BLOCK", "TEMP_BLOCK"):
+            if (not a.get("advisory_only", False)
+                    and (self.ips_mode or a["action"] in ("PERM_BLOCK", "TEMP_BLOCK"))):
                 response_action = a["action"]
                 if policy.get("ai_enabled") and policy.get("mode") == "autonomous":
                     if response_action == "PERM_BLOCK":
