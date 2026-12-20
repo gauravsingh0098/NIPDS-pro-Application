@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import queue
+import re
 import threading
 import time
 import urllib.error
@@ -30,6 +31,28 @@ def _safe_text(value, limit: int = 500) -> str:
     # Strip control characters and cap untrusted packet/log content.
     text = "".join(ch for ch in text if ch.isprintable() or ch in "\\n\\t")
     return text[:limit]
+
+
+def _redact_sensitive(value, limit: int = 300) -> str:
+    """Remove common credentials before packet excerpts reach the local LLM."""
+    text = _safe_text(value, limit)
+    text = re.sub(
+        r"(?i)(authorization\\s*:\\s*(?:basic|bearer)\\s+)[^\\s,;]+",
+        r"\\1[REDACTED]", text,
+    )
+    text = re.sub(
+        r"(?i)(cookie|set-cookie)\\s*:\\s*[^\\r\\n]+",
+        r"\\1: [REDACTED]", text,
+    )
+    text = re.sub(
+        r"(?i)(password|passwd|pwd|token|api[_-]?key|secret)\\s*=\\s*[^&\\s,;]+",
+        r"\\1=[REDACTED]", text,
+    )
+    text = re.sub(
+        r'''(?i)(["']?(?:password|passwd|token|api[_-]?key|secret)["']?\\s*:\\s*["'])[^"']*''',
+        r"\\1[REDACTED]", text,
+    )
+    return text
 
 
 def _json_object(text: str) -> dict:
@@ -219,7 +242,7 @@ class SentinelAgentOrchestrator:
             "category": _safe_text(alert.get("cat"), 80),
             "signature": _safe_text(alert.get("msg"), 300),
             "threat_score": alert.get("threat_score", 0),
-            "packet_payload_excerpt": _safe_text(packet.get("payload"), 300),
+            "packet_payload_excerpt": _redact_sensitive(packet.get("payload"), 300),
         }
         # Deduplicate identical source/category/signature alerts briefly so
         # a burst cannot flood the local model queue.
