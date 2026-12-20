@@ -24,8 +24,8 @@ class SentinelAgentUnitTests(unittest.TestCase):
 
     def test_packet_excerpt_redacts_common_credentials(self):
         excerpt = (
-            "Authorization: Bearer abc123\\n"
-            "Cookie: session=xyz\\n"
+            "Authorization: Bearer abc123\n"
+            "Cookie: session=xyz\n"
             "password=hunter2&token=secret-token "
             '{"api_key":"key-value"}'
         )
