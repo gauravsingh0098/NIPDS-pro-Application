@@ -2313,11 +2313,7 @@ function showTab(tab) {
         if (mapEmpty && window._geoAllRows && window._geoAllRows.length > 0) {
           mapEmpty.style.display = 'none';
         }
-        // Trigger demo data if no real data yet
-        if (window._geoAllRows && window._geoAllRows.length === 0 && !window._geoDemoShown) {
-          console.log('[GeoIntel] Tab opened with no data — loading demo data');
-          if (window._injectGeoDemoData) window._injectGeoDemoData();
-        }
+        // Empty GeoIP state is intentional until the Python backend supplies real observations.
       } catch(e) {
         console.error('[GeoIntel] Tab activation error:', e.message, e.stack);
       }
