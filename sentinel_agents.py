@@ -135,6 +135,11 @@ class SentinelAgentOrchestrator:
         )
         self._thread.start()
 
+    def disable_callbacks(self):
+        """Detach UI callbacks before application shutdown."""
+        self._result_callback = None
+        self._progress_callback = None
+
     def health(self) -> dict:
         """Return bounded worker telemetry for diagnostics and the UI."""
         return {
