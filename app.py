@@ -51,6 +51,7 @@ from typing import Optional
 
 from sentinel_settings import SentinelSettings
 from sentinel_agents import SentinelAgentOrchestrator
+from sentinel_behavior import SentinelBehaviorAnalyzer
 
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -1035,6 +1036,7 @@ class IPDSWindow(QMainWindow):
         self.engine   = DetectionEngine()
         self.metrics  = MetricsTracker()
         self.sentinel_settings = SentinelSettings()
+        self.sentinel_behavior = SentinelBehaviorAnalyzer()
         self._sentinel_signals = SentinelSignals(self)
         self._sentinel_signals.result.connect(self._on_sentinel_result)
         self._sentinel_signals.progress.connect(self._on_sentinel_progress)
@@ -1400,6 +1402,17 @@ class IPDSWindow(QMainWindow):
         self.metrics.on_packet(p)
         # Persist raw packet to DB (packets table) — full audit trail
         self.db.save_packet(p)
+
+        # Deterministic behavioural heuristics complement signatures and AI.
+        # Findings are advisory-only (action=ALERT); the existing IPS engine
+        # never receives a block request from this module.
+        try:
+            behaviour_alerts = self.sentinel_behavior.observe(p)
+            if behaviour_alerts:
+                self._on_alerts(p, behaviour_alerts)
+        except Exception as exc:
+            log.error("[Sentinel Behaviour] Analysis failed safely: %s", exc)
+
         sev = p.get("sev", "")
         cls = ("danger"  if sev in ("HIGH","CRITICAL","BLOCKED") else
                "warning" if sev == "MEDIUM" else "safe")
