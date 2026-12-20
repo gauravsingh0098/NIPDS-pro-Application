@@ -1139,6 +1139,7 @@ class IPDSWindow(QMainWindow):
         self._buf_flows:   list = []
         self._buf_threats: list = []   # threat profile updates → renderThreatScores
         self._buf_corrs:   list = []   # correlation events    → renderCorrelations
+        self._buf_globe_threats: list = []  # verified GeoIP threat events → 3D globe
         self._flush_timer:  QTimer | None = None  # started in _page_ready
 
         self._build_ui()
@@ -1494,6 +1495,7 @@ class IPDSWindow(QMainWindow):
                 "threat_score": ts_val,
                 "correlation":  corr_val,
             })
+            self._queue_globe_threat(p, a)
 
             # ── Push threat profile to dashboard ──────────────────────────────
             profile = self.engine.get_profile(p["src"])
@@ -1539,6 +1541,94 @@ class IPDSWindow(QMainWindow):
                 "risk": risk_map.get(a["sev"], "NORMAL"),
             })
 
+    # ── Verified GeoIP event → 3D globe ───────────────────────────────────────
+    def _queue_globe_threat(self, packet: dict, alert: dict, force_block: bool = False):
+        """Queue a real detection only when its source has usable GeoIP coordinates."""
+        if not self.ip_tracker:
+            return
+
+        src_ip = str(packet.get("src", "") or "").strip()
+        if not src_ip:
+            return
+
+        try:
+            src_stats = self.ip_tracker.get(src_ip)
+            src_geo = getattr(src_stats, "geo", None) if src_stats else None
+            if not src_geo:
+                return
+
+            start_lat = float(getattr(src_geo, "latitude", 0.0) or 0.0)
+            start_lng = float(getattr(src_geo, "longitude", 0.0) or 0.0)
+            source_country = (
+                getattr(src_geo, "country_name", "") or
+                getattr(src_geo, "country", "") or ""
+            )
+            # GeoLite city coordinates are required. ASN-only or private-IP
+            # records must never be plotted at the default (0, 0) coordinate.
+            if (
+                getattr(src_geo, "is_private", False) or
+                getattr(src_geo, "is_loopback", False) or
+                getattr(src_geo, "is_multicast", False) or
+                not source_country or
+                not (-90.0 <= start_lat <= 90.0) or
+                not (-180.0 <= start_lng <= 180.0) or
+                (start_lat == 0.0 and start_lng == 0.0)
+            ):
+                return
+
+            severity = "BLOCKED" if force_block else str(alert.get("sev", "MEDIUM")).upper()
+            event = {
+                "startLat": start_lat,
+                "startLng": start_lng,
+                "type": str(alert.get("msg") or alert.get("cat") or "Suspicious activity")[:180],
+                "severity": severity,
+                "sourceIp": src_ip,
+                "sourceCountry": source_country,
+                "targetLocation": "Destination coordinates unavailable",
+                "timestamp": str(packet.get("time") or datetime.now().strftime("%H:%M:%S")),
+                "eventSource": "IPDS",
+                "action": str(alert.get("action") or ("BLOCKED" if force_block else "ALERT")),
+            }
+
+            # Draw a route only if the destination also has a real, non-private
+            # GeoIP city location. Otherwise the frontend renders a source marker.
+            dst_ip = str(packet.get("dst", "") or "").strip()
+            if dst_ip:
+                dst_stats = self.ip_tracker.get(dst_ip)
+                dst_geo = getattr(dst_stats, "geo", None) if dst_stats else None
+                if dst_geo:
+                    end_lat = float(getattr(dst_geo, "latitude", 0.0) or 0.0)
+                    end_lng = float(getattr(dst_geo, "longitude", 0.0) or 0.0)
+                    dst_country = (
+                        getattr(dst_geo, "country_name", "") or
+                        getattr(dst_geo, "country", "") or ""
+                    )
+                    if (
+                        not getattr(dst_geo, "is_private", False) and
+                        not getattr(dst_geo, "is_loopback", False) and
+                        not getattr(dst_geo, "is_multicast", False) and
+                        dst_country and
+                        -90.0 <= end_lat <= 90.0 and
+                        -180.0 <= end_lng <= 180.0 and
+                        not (end_lat == 0.0 and end_lng == 0.0)
+                    ):
+                        event.update({
+                            "endLat": end_lat,
+                            "endLng": end_lng,
+                            "targetLocation": ", ".join(
+                                part for part in (
+                                    getattr(dst_geo, "city", "") or "",
+                                    dst_country
+                                ) if part
+                            ),
+                        })
+
+            self._buf_globe_threats.append(event)
+            if len(self._buf_globe_threats) > 100:
+                del self._buf_globe_threats[:-100]
+        except (TypeError, ValueError, AttributeError) as exc:
+            log.debug("[Globe] Skipped event for %s: %s", src_ip, exc)
+
     # ── Buffered UI flush — called every 3 s by _flush_timer ─────────────────
     def _flush_ui_buffer(self):
         if not self._page_loaded:
@@ -1548,12 +1638,14 @@ class IPDSWindow(QMainWindow):
         flows   = self._buf_flows[:]
         threats = self._buf_threats[:]
         corrs   = self._buf_corrs[:]
+        globe_threats = self._buf_globe_threats[:]
         self._buf_alerts.clear()
         self._buf_flows.clear()
         self._buf_threats.clear()
         self._buf_corrs.clear()
+        self._buf_globe_threats.clear()
 
-        if not alerts and not flows and not threats and not corrs:
+        if not alerts and not flows and not threats and not corrs and not globe_threats:
             return
 
         parts: list[str] = []
@@ -1637,6 +1729,17 @@ class IPDSWindow(QMainWindow):
     }});
 }})();""")
 
+        # 5. Push verified GeoIP-backed threat events to the 3D Earth.
+        if globe_threats:
+            globe_json = json.dumps(globe_threats, ensure_ascii=True, default=str)
+            parts.append(f"""
+(function(){{
+    var events = {globe_json};
+    events.forEach(function(event){{
+        if(window.addLiveThreat) window.addLiveThreat(event);
+    }});
+}})();""")
+
         # ONE combined JS execution — avoids multiple IPC round-trips to the
         # renderer process which each cause a compositor frame flush.
         combined = "\n".join(parts)
@@ -1703,6 +1806,12 @@ class IPDSWindow(QMainWindow):
             "btype":    btype,
         })
         self._js(f"if(window.ingestBlockedIP) window.ingestBlockedIP({payload});")
+        self._queue_globe_threat(
+            {"src": ip, "time": now},
+            {"msg": reason, "cat": "Firewall Block", "sev": "BLOCKED",
+             "action": btype},
+            force_block=True,
+        )
         log.info(f"[UI] Block pushed to dashboard: {ip} ({btype})")
 
     def _do_unblock_ui(self, ip: str):
