@@ -37,20 +37,20 @@ def _redact_sensitive(value, limit: int = 300) -> str:
     """Remove common credentials before packet excerpts reach the local LLM."""
     text = _safe_text(value, limit)
     text = re.sub(
-        r"(?i)(authorization\\s*:\\s*(?:basic|bearer)\\s+)[^\\s,;]+",
-        r"\\1[REDACTED]", text,
+        r"(?i)(authorization\s*:\s*(?:basic|bearer)\s+)[^\s,;]+",
+        r"\1[REDACTED]", text,
     )
     text = re.sub(
-        r"(?i)(cookie|set-cookie)\\s*:\\s*[^\\r\\n]+",
-        r"\\1: [REDACTED]", text,
+        r"(?i)(cookie|set-cookie)\s*:\s*[^\r\n]+",
+        r"\1: [REDACTED]", text,
     )
     text = re.sub(
-        r"(?i)(password|passwd|pwd|token|api[_-]?key|secret)\\s*=\\s*[^&\\s,;]+",
-        r"\\1=[REDACTED]", text,
+        r"(?i)(password|passwd|pwd|token|api[_-]?key|secret)\s*=\s*[^&\s,;]+",
+        r"\1=[REDACTED]", text,
     )
     text = re.sub(
-        r'''(?i)(["']?(?:password|passwd|token|api[_-]?key|secret)["']?\\s*:\\s*["'])[^"']*''',
-        r"\\1[REDACTED]", text,
+        r'''(?i)(["']?(?:password|passwd|token|api[_-]?key|secret)["']?\s*:\s*["'])[^"']*''',
+        r"\1[REDACTED]", text,
     )
     return text
 
