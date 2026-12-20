@@ -130,3 +130,19 @@ investigation logs are ignored by Git.
 Validation note: GitHub Actions must complete successfully, and the full
 application still needs runtime verification on the Kali machine with the
 installed Qt, Scapy, firewall and Ollama environment.
+
+## Deterministic behavioural detection
+
+- Added a bounded per-source traffic behaviour analyzer alongside the existing
+  signature engine and local Ollama investigation pipeline.
+- Flags possible port scanning when one source contacts at least 20 distinct
+  TCP/UDP destination ports within a 30-second window.
+- Flags a high source packet burst at 1,000 packets within 10 seconds.
+- Emits medium-severity advisory alerts only; this module never requests a
+  firewall block and does not replace signature-based IPS decisions.
+- Applies per-source/category cooldowns and an LRU source cap to limit alert
+  floods and memory growth.
+- Includes tests for port-scan detection, cooldowns, invalid inputs, private
+  address visibility, and bounded source tracking.
+- Thresholds are conservative starting points and should be tuned using
+  representative traffic from the monitored network.
