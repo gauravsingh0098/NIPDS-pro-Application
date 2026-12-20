@@ -3,6 +3,9 @@
  */
 (() => {
   "use strict";
+
+  // Declared before refreshMetrics() can call drawGlobe().
+  let globeAngle = 0;
   if (window.__sentinelSocInstalled) return;
   window.__sentinelSocInstalled = true;
 
@@ -589,7 +592,6 @@
       '<div class="soc-chart-bar" title="'+value+' events" style="height:'+Math.max(3,(value/max)*88)+'%"></div>'
     ).join("");
   }
-  let globeAngle = 0;
   function drawGlobe() {
     const canvas = $("soc-globe-canvas");
     if (!canvas) return;
