@@ -50,6 +50,7 @@ from threading import Event, Lock, Timer
 from typing import Optional
 
 from sentinel_settings import SentinelSettings
+from sentinel_agents import SentinelAgentOrchestrator
 
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -1010,6 +1011,10 @@ class CaptureWorker(QThread):
 # ══════════════════════════════════════════════════════════════════════════════
 #  MAIN WINDOW
 # ══════════════════════════════════════════════════════════════════════════════
+class SentinelSignals(QObject):
+    result = pyqtSignal(dict)
+
+
 class IPDSWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -1022,6 +1027,12 @@ class IPDSWindow(QMainWindow):
         self.engine   = DetectionEngine()
         self.metrics  = MetricsTracker()
         self.sentinel_settings = SentinelSettings()
+        self._sentinel_signals = SentinelSignals(self)
+        self._sentinel_signals.result.connect(self._on_sentinel_result)
+        self.sentinel_agents = SentinelAgentOrchestrator(
+            self.sentinel_settings.get,
+            result_callback=self._sentinel_signals.result.emit,
+        )
         self.response = ResponseEngine(
             self.db,
             on_block=self._on_block_cb,
@@ -1370,6 +1381,12 @@ class IPDSWindow(QMainWindow):
             self.metrics.on_alert(a, src_ip=p.get("src",""))
             self.db.save_alert(p, a)
 
+            # Queue local Ollama investigation without blocking packet capture/UI.
+            try:
+                self.sentinel_agents.submit(p, a)
+            except Exception as exc:
+                log.error("[Sentinel AI] Could not queue investigation: %s", exc)
+
             # ── Geo Intelligence: record this attack event ────────────────────────
             if self.ip_tracker:
                 src_ip_for_geo = p.get("src", "")
@@ -1603,6 +1620,20 @@ class IPDSWindow(QMainWindow):
         self._js(combined)
 
     # ── Block/unblock callbacks from ResponseEngine ───────────────────────────
+    def _on_sentinel_result(self, result: dict):
+        """Persist and display a completed Ollama investigation on the GUI thread."""
+        try:
+            os.makedirs("logs", exist_ok=True)
+            with open("logs/sentinel_investigations.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(result, ensure_ascii=True) + "\n")
+            payload = json.dumps(result, ensure_ascii=True)
+            self._js("if(window.ingestSentinelInvestigation)window.ingestSentinelInvestigation(" + payload + ");")
+            status = result.get("status", "unknown")
+            log.info("[Sentinel AI] Investigation %s for %s",
+                     status, result.get("source_ip", "unknown"))
+        except (OSError, TypeError, ValueError) as exc:
+            log.error("[Sentinel AI] Could not persist/display investigation: %s", exc)
+
     def _on_block_cb(self, ip: str, reason: str, temporary: bool):
         """Called from background thread — bounce UI work to GUI via QTimer."""
         QTimer.singleShot(0, lambda: self._do_block_ui(ip, reason, temporary))
@@ -2084,6 +2115,7 @@ class IPDSWindow(QMainWindow):
                       exc_info=True)
 
     def closeEvent(self, event):
+        self.sentinel_agents.stop()
         self._stop()
         self.tray.hide()
         eve_log.close()
