@@ -170,6 +170,20 @@
       .nav-right{width:100%}
     }
 
+
+    .soc-globe-tools{position:absolute;right:16px;top:14px;z-index:5;display:flex;align-items:center;gap:9px}
+    .soc-globe-tools .soc-action{font-size:10px;min-height:34px;padding:7px 11px}
+    #soc-threat-mode{font:9px 'Space Mono',monospace;color:#70c9c5;letter-spacing:.7px}
+    .soc-threat-tooltip{position:absolute;z-index:8;display:none;pointer-events:none;min-width:210px;max-width:270px;
+      padding:12px 14px;border:1px solid rgba(0,240,255,.3);border-radius:12px;
+      background:linear-gradient(145deg,rgba(7,19,25,.94),rgba(5,12,17,.88));
+      box-shadow:0 12px 34px rgba(0,0,0,.38),0 0 22px rgba(0,240,255,.09);
+      -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
+      color:#dffafa;font:10px 'Space Mono',monospace;line-height:1.65}
+    .soc-threat-tooltip.show{display:block}
+    .soc-threat-tooltip .threat-severity{font-weight:800;letter-spacing:1px}
+    @media(max-width:650px){.soc-globe-tools{right:8px;top:8px;gap:5px}.soc-globe-tools #soc-threat-mode{display:none}}
+
     /* Sentinel Overview v2 — compact glass SOC workspace */
     #sentinel-command-center{max-width:none;margin:0;padding:18px 22px 26px 22px} body{padding-left:76px}
     #hero-section,#tab-overview>.section-title,#tab-overview>.main{display:none!important}
@@ -325,7 +339,9 @@
         <div class="soc-globe-stage">
           <canvas id="soc-globe-canvas" aria-label="Animated wireframe globe fallback"></canvas><div id="soc-globe-webgl" aria-label="Interactive 3D Earth threat globe"></div>
           <div class="soc-globe-overlay"><b>THREAT ACTIVITY</b><span id="soc-map-count">0 GEO EVENTS</span><div class="soc-side-sub" id="soc-map-state">Waiting for GeoIP observations</div></div>
-          <div class="soc-globe-hint">DRAG TO ROTATE · SCROLL TO ZOOM · LIVE GEOIP</div>
+          <div class="soc-globe-hint">DRAG TO ROTATE · SCROLL TO ZOOM · HOVER NODES / ARCS</div>
+          <div class="soc-globe-tools"><button class="soc-action" id="soc-demo-toggle" type="button" aria-pressed="false">Demo simulation: OFF</button><span id="soc-threat-mode">LIVE DATA MODE</span></div>
+          <div id="soc-threat-tooltip" class="soc-threat-tooltip" role="status" aria-live="polite"></div>
         </div>
         <div class="soc-ai-bar">
           <div class="soc-orb" id="soc-ai-orb" data-state="idle"></div>
@@ -719,6 +735,117 @@
     });
     group.name="live-threat-points";socEarthGroup.add(group);
   }
+
+  // Live threat layer: arcs, moving beams, endpoint stars and radar ripples.
+  const socLiveThreats = [];
+  const SOC_THREAT_TTL = 9000;
+  const SOC_SEVERITY = {critical:0xff3b5c,high:0xff3b5c,medium:0xf59e0b,suspicious:0xf59e0b,blocked:0x00f0ff,normal:0x00f0ff,low:0x00f0ff};
+  let socDemoTimer = null, socDemoEnabled = false, socThreatSocket = null, socRaycaster = null, socPointerNdc = null;
+  const socThreatTooltip = () => $("soc-threat-tooltip");
+  function socThreatColor(severity){return SOC_SEVERITY[String(severity||"medium").toLowerCase()] ?? SOC_SEVERITY.medium;}
+  function socThreatLabel(severity){return String(severity||"MEDIUM").toUpperCase();}
+  function socThreatDispose(item){
+    [item.arc,item.beam,...item.nodes,...item.ripples].forEach(object=>{
+      if(!object)return;socEarthGroup?.remove(object);
+      object.geometry?.dispose?.();if(Array.isArray(object.material))object.material.forEach(m=>m.dispose());else object.material?.dispose?.();
+    });
+  }
+  function addLiveThreat(input){
+    if(!socThree||!socEarthGroup||!input||typeof input!=="object")return false;
+    const values=["startLat","startLng","endLat","endLng"].map(key=>Number(input[key]));
+    if(!values.every(Number.isFinite)||Math.abs(values[0])>90||Math.abs(values[2])>90||Math.abs(values[1])>180||Math.abs(values[3])>180)return false;
+    const [startLat,startLng,endLat,endLng]=values;
+    const severity=String(input.severity||"medium").toLowerCase(),color=socThreatColor(severity);
+    const start=socLatLon(startLat,startLng,SOC_EARTH_RADIUS*1.018);
+    const end=socLatLon(endLat,endLng,SOC_EARTH_RADIUS*1.018);
+    const mid=start.clone().add(end).multiplyScalar(.5).normalize().multiplyScalar(SOC_EARTH_RADIUS*(1.18+Math.min(start.distanceTo(end)*.06,.32)));
+    const curve=new socThree.QuadraticBezierCurve3(start,mid,end);
+    const arc=new socThree.Mesh(new socThree.TubeGeometry(curve,64,.008,5,false),
+      new socThree.MeshBasicMaterial({color,transparent:true,opacity:.48,depthWrite:false}));
+    arc.userData.threat=true;
+    const beam=new socThree.Mesh(new socThree.SphereGeometry(.035,12,12),
+      new socThree.MeshBasicMaterial({color,transparent:true,opacity:1}));
+    const nodes=[],ripples=[];
+    [start,end].forEach((point,index)=>{
+      const star=new socThree.Group();star.position.copy(point);
+      const core=new socThree.Mesh(new socThree.SphereGeometry(.035,12,12),new socThree.MeshBasicMaterial({color}));
+      const halo=new socThree.Mesh(new socThree.SphereGeometry(.07,12,12),new socThree.MeshBasicMaterial({color,transparent:true,opacity:.2,wireframe:true}));
+      star.add(core,halo);star.userData.threat=true;socEarthGroup.add(star);nodes.push(star);
+      const ripple=new socThree.Mesh(new socThree.TorusGeometry(.065,.003,5,36),
+        new socThree.MeshBasicMaterial({color,transparent:true,opacity:.75,depthWrite:false}));
+      ripple.position.copy(point.clone().multiplyScalar(1.002));ripple.quaternion.setFromUnitVectors(new socThree.Vector3(0,0,1),point.clone().normalize());
+      ripple.userData.phase=index*.5;socEarthGroup.add(ripple);ripples.push(ripple);
+    });
+    arc.userData.threatInfo=beam.userData.threatInfo={...input,severity};
+    socEarthGroup.add(arc,beam);
+    const item={arc,beam,nodes,ripples,curve,created:performance.now(),info:{...input,severity},color};
+    socLiveThreats.push(item);
+    while(socLiveThreats.length>48){const old=socLiveThreats.shift();socThreatDispose(old);}
+    return true;
+  }
+  window.addLiveThreat=addLiveThreat;
+  function socUpdateThreats(now){
+    for(let i=socLiveThreats.length-1;i>=0;i--){
+      const item=socLiveThreats[i],age=now-item.created;
+      if(age>SOC_THREAT_TTL){socThreatDispose(item);socLiveThreats.splice(i,1);continue;}
+      const progress=(age%2600)/2600;
+      item.beam.position.copy(item.curve.getPoint(progress));
+      const fade=Math.min(1,(SOC_THREAT_TTL-age)/1800);
+      item.arc.material.opacity=.48*fade;
+      item.beam.material.opacity=fade;
+      item.nodes.forEach((node,index)=>node.scale.setScalar(1+.18*Math.sin(now*.006+index)));
+      item.ripples.forEach((ring,index)=>{
+        const phase=((age/1450+index*.5)%1),scale=.8+phase*3.1;
+        ring.scale.setScalar(scale);ring.material.opacity=(1-phase)*.58*fade;
+      });
+    }
+  }
+  function socThreatDetails(info){
+    const esc=value=>String(value??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+    return '<div><span class="threat-severity" style="color:#'+socThreatColor(info.severity).toString(16).padStart(6,"0")+'">'+esc(socThreatLabel(info.severity))+'</span> · '+esc(info.type||"Suspicious activity")+'</div>'+
+      '<div>'+esc(info.sourceIp||"Unknown source")+' · '+esc(info.sourceCountry||"Country unavailable")+'</div>'+
+      '<div>→ '+esc(info.targetLocation||((Number(info.endLat).toFixed(2))+', '+(Number(info.endLng).toFixed(2))))+'</div>'+
+      '<div>TIME · '+esc(info.timestamp||new Date().toLocaleTimeString())+'</div>';
+  }
+  function socBindThreatHover(canvas){
+    if(!socRaycaster){socRaycaster=new socThree.Raycaster();socRaycaster.params.Line.threshold=.06;socPointerNdc=new socThree.Vector2();}
+    canvas.addEventListener("pointermove",event=>{
+      if(socDrag)return;
+      const rect=canvas.getBoundingClientRect();socPointerNdc.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+      socRaycaster.setFromCamera(socPointerNdc,socCamera);
+      const targets=[];socLiveThreats.forEach(item=>targets.push(item.arc,...item.nodes));
+      const hit=socRaycaster.intersectObjects(targets,true)[0],tip=socThreatTooltip();
+      if(hit){
+        const info=hit.object.userData.threatInfo||hit.object.parent?.userData.threatInfo||socLiveThreats.find(item=>item.arc===hit.object||item.nodes.includes(hit.object.parent))?.info;
+        if(info&&tip){tip.innerHTML=socThreatDetails(info);tip.style.left=Math.min(event.clientX-rect.left+14,Math.max(8,rect.width-285))+"px";tip.style.top=Math.max(8,event.clientY-rect.top-20)+"px";tip.classList.add("show");}
+      }else if(tip)tip.classList.remove("show");
+    });
+    canvas.addEventListener("pointerleave",()=>socThreatTooltip()?.classList.remove("show"));
+  }
+  function socDemoThreat(){
+    const starts=[{lat:37.77,lng:-122.42,ip:"198.51.100.24",country:"United States"},{lat:51.5,lng:-.12,ip:"203.0.113.41",country:"United Kingdom"},{lat:35.68,lng:139.69,ip:"192.0.2.87",country:"Japan"},{lat:55.75,lng:37.62,ip:"198.51.100.62",country:"Demo region"},{lat:-23.55,lng:-46.63,ip:"203.0.113.19",country:"Brazil"}];
+    const targets=[{lat:19.076,lng:72.878,name:"Mumbai, India"},{lat:28.614,lng:77.209,name:"New Delhi, India"},{lat: FrankfurtLat(),lng:8.68,name:"Frankfurt, Germany"},{lat:1.352,lng:103.82,name:"Singapore"}];
+    const a=starts[Math.floor(Math.random()*starts.length)],b=targets[Math.floor(Math.random()*targets.length)];
+    const severity=["critical","medium","suspicious","blocked"][Math.floor(Math.random()*4)];
+    addLiveThreat({startLat:a.lat,startLng:a.lng,endLat:b.lat,endLng:b.lng,type:["DDoS","SQL Injection","Brute Force","Port Scan"][Math.floor(Math.random()*4)],severity,sourceIp:a.ip,sourceCountry:a.country,targetLocation:b.name,timestamp:new Date().toLocaleTimeString(),demo:true});
+  }
+  function FrankfurtLat(){return 50.11;}
+  function setThreatDemoMode(enabled){
+    socDemoEnabled=!!enabled;
+    if(socDemoTimer){clearInterval(socDemoTimer);socDemoTimer=null;}
+    if(socDemoEnabled){socDemoThreat();socDemoTimer=setInterval(socDemoThreat,1500);}
+    const button=$("soc-demo-toggle"),mode=$("soc-threat-mode");
+    if(button){button.textContent="Demo simulation: "+(socDemoEnabled?"ON":"OFF");button.setAttribute("aria-pressed",String(socDemoEnabled));}
+    if(mode)mode.textContent=socDemoEnabled?"DEMO SIMULATION · SYNTHETIC":"LIVE DATA MODE";
+  }
+  window.setThreatDemoMode=setThreatDemoMode;
+  window.connectThreatWebSocket=function(url){
+    if(socThreatSocket){socThreatSocket.close();socThreatSocket=null;}
+    if(typeof url!=="string"||!/^wss?:\/\//i.test(url))throw new Error("A ws:// or wss:// URL is required");
+    setThreatDemoMode(false);socThreatSocket=new WebSocket(url);
+    socThreatSocket.addEventListener("message",event=>{try{addLiveThreat(JSON.parse(event.data));}catch(error){console.warn("[Sentinel SOC] Invalid threat WebSocket message",error);}});
+    return socThreatSocket;
+  };
   function socInitThree() {
     const host=$("soc-globe-webgl");if(!host||socRenderer)return;
     const THREE=window.THREE;if(!THREE)return;
@@ -745,6 +872,7 @@
     if(window.ResizeObserver){socResizeObserver=new ResizeObserver(resize);socResizeObserver.observe(host);}
     window.addEventListener("resize",resize);
     const canvas=socRenderer.domElement;
+    socBindThreatHover(canvas);
     canvas.addEventListener("pointerdown",event=>{socDrag=true;socPointer=event.pointerId;socLastPointer={x:event.clientX,y:event.clientY};canvas.setPointerCapture(event.pointerId);});
     canvas.addEventListener("pointermove",event=>{
       if(!socDrag||event.pointerId!==socPointer)return;
@@ -752,9 +880,10 @@
       socEarthGroup.rotation.y+=dx*.006;socEarthGroup.rotation.x=Math.max(-.65,Math.min(.65,socEarthGroup.rotation.x+dy*.004));
       socVelocityX=dx*.0004;socVelocityY=dy*.0003;socLastPointer={x:event.clientX,y:event.clientY};
     });
-    const stopDrag=event=>{if(event.pointerId===socPointer){socDrag=false;socPointer=null;}};
+    const stopDrag=event=>{if(event.pointerId===socPointer){socDrag=false;socPointer=null;setTimeout(()=>{if(!socDrag)socVelocityX=0;},3000);}};
     canvas.addEventListener("pointerup",stopDrag);canvas.addEventListener("pointercancel",stopDrag);
     canvas.addEventListener("wheel",event=>{event.preventDefault();socGlobeScale=Math.max(.78,Math.min(1.35,socGlobeScale+(event.deltaY>0?-.06:.06)));socCamera.position.z=8.7/socGlobeScale;},{passive:false});
+    $("soc-demo-toggle")?.addEventListener("click",()=>setThreatDemoMode(!socDemoEnabled));
     socGlobeReady=true;host.classList.add("ready");host.closest(".soc-globe-stage")?.classList.add("webgl-active");
     socCreateLandParticles().catch(error=>console.warn("[Sentinel SOC] Land particle layer unavailable; dark globe and network overlay retained.",error));
     syncSocGlobeThree();
@@ -775,8 +904,9 @@
     if(!socRenderer)return;
     socAnimationFrame=requestAnimationFrame(animateThreeGlobe);
     const t=performance.now()*.001;
+    socUpdateThreats(performance.now());
     if(!socDrag){
-      socEarthGroup.rotation.y+=.00085+socVelocityX;socEarthGroup.rotation.x+=(0-socEarthGroup.rotation.x)*.002;
+      socEarthGroup.rotation.y+=.00055+socVelocityX;socEarthGroup.rotation.x+=(0-socEarthGroup.rotation.x)*.002;
       socVelocityX*=.94;socVelocityY*=.94;
     }
     socNodeMeshes.forEach((node,index)=>{const pulse=1+Math.sin(t*2.1+(node.userData.phase||index))*.24;node.scale.setScalar(pulse);});
