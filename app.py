@@ -518,7 +518,14 @@ class HTTPParser:
 class Database:
     def __init__(self):
         self._lock = Lock()
-        self.conn  = sqlite3.connect("logs/ipds.db", check_same_thread=False)
+        self.conn = sqlite3.connect("logs/ipds.db", check_same_thread=False, timeout=5.0)
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA synchronous=NORMAL")
+        self.conn.execute("PRAGMA busy_timeout=5000")
+        self._packet_buffer = []
+        self._packet_buffer_limit = 10000
+        self._packet_batch_size = 200
+        self._packet_buffer_dropped = 0
         with self._lock:
             self.conn.executescript("""
                 CREATE TABLE IF NOT EXISTS alerts(
@@ -558,17 +565,60 @@ class Database:
         Ported from legacy main.py — useful for full PCAP-style auditing
         and forensic replay.  Payload is capped at 300 bytes to bound DB size.
         """
+        row = (
+            p.get("time", ""), p.get("src", ""), p.get("dst", ""),
+            p.get("proto", ""), p.get("sport", 0), p.get("dport", 0),
+            str(p.get("payload", ""))[:300], p.get("sid", ""), p.get("sev", ""),
+        )
         with self._lock:
-            self.conn.execute(
-                "INSERT INTO packets"
-                "(timestamp,src_ip,dst_ip,protocol,src_port,dst_port,"
-                "payload,matched_sid,severity) VALUES(?,?,?,?,?,?,?,?,?)",
-                (p.get("time", ""), p.get("src", ""), p.get("dst", ""),
-                 p.get("proto", ""),
-                 p.get("sport", 0), p.get("dport", 0),
-                 p.get("payload", "")[:300],
-                 p.get("sid", ""), p.get("sev", "")))
-            self.conn.commit()
+            if len(self._packet_buffer) >= self._packet_buffer_limit:
+                self._packet_buffer.pop(0)
+                self._packet_buffer_dropped += 1
+            self._packet_buffer.append(row)
+            if len(self._packet_buffer) >= self._packet_batch_size:
+                self._flush_packets_locked()
+
+    def _flush_packets_locked(self):
+        if not self._packet_buffer:
+            return 0
+        rows = self._packet_buffer
+        self.conn.executemany(
+            "INSERT INTO packets"
+            "(timestamp,src_ip,dst_ip,protocol,src_port,dst_port,"
+            "payload,matched_sid,severity) VALUES(?,?,?,?,?,?,?,?,?)",
+            rows,
+        )
+        self.conn.commit()
+        count = len(rows)
+        del self._packet_buffer[:count]
+        return count
+
+    def flush_packets(self):
+        """Commit buffered packet rows in one transaction."""
+        with self._lock:
+            try:
+                return self._flush_packets_locked()
+            except sqlite3.Error:
+                self.conn.rollback()
+                log.exception("[Database] Packet batch flush failed; rows retained for retry.")
+                return 0
+
+    def packet_buffer_health(self):
+        with self._lock:
+            return {
+                "queued": len(self._packet_buffer),
+                "capacity": self._packet_buffer_limit,
+                "dropped": self._packet_buffer_dropped,
+            }
+
+    def close(self):
+        with self._lock:
+            try:
+                self._flush_packets_locked()
+            except sqlite3.Error:
+                self.conn.rollback()
+                log.exception("[Database] Final packet flush failed during shutdown.")
+            self.conn.close()
 
     def save_alert(self, p: dict, a: dict):
         http_path    = a.get("http", {}).get("path", "") if a.get("http") else ""
@@ -577,6 +627,7 @@ class Database:
         log.debug("save_alert | src=%s | sid=%s | threat_score=%d | correlation=%r",
                   p.get("src"), a.get("sid"), threat_score, correlation)
         with self._lock:
+            self._flush_packets_locked()
             self.conn.execute(
                 "INSERT INTO alerts(ts,src,dst,proto,dport,sid,msg,sev,cat,"
                 "score,action,payload,http_path,threat_score,correlation) "
@@ -1964,6 +2015,7 @@ class IPDSWindow(QMainWindow):
 
     # ── Timers ────────────────────────────────────────────────────────────────
     def _tick(self):
+        self.db.flush_packets()
         snap    = self.metrics.snap()
         running = self.worker and self.worker.isRunning()
         up      = snap["uptime"]
@@ -2279,6 +2331,7 @@ class IPDSWindow(QMainWindow):
     def closeEvent(self, event):
         self.sentinel_agents.stop()
         self._stop()
+        self.db.close()
         self.tray.hide()
         eve_log.close()
         # ── Geo Intelligence cleanup ──────────────────────────────────────────
