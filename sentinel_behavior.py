@@ -98,6 +98,7 @@ class SentinelBehaviorAnalyzer:
                 "cat": category,
                 "threat_score": score,
                 "action": "ALERT",
+                "advisory_only": True,
                 "correlation": evidence,
             })
 
