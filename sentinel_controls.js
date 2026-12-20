@@ -93,7 +93,7 @@
         <div class="sentinel-agent">Evidence correlation <input class="sentinel-switch" id="a-correlation" type="checkbox"></div>
         <div class="sentinel-agent">Response agent <input class="sentinel-switch" id="a-response" type="checkbox"></div>
       </div>
-      <div class="sentinel-warning">Ollama agents analyse IPDS telemetry only. They have no shell, firewall or arbitrary network tools. AI recommendations are advisory; temporary blocking remains controlled by the separate deterministic policy.</div>
+      <div class="sentinel-warning">Ollama agents analyse IPDS telemetry only. They have no shell, firewall or arbitrary network tools. AI recommendations are advisory; firewall responses remain controlled by the existing IPDS IPS engine.</div>
       <div class="sentinel-section"><b style="font-size:13px">Latest AI investigations</b><div id="sentinel-investigations"><p style="font-size:11px;color:var(--muted)">No AI investigations received yet.</p></div></div>
       <button class="sentinel-save" id="sentinel-save">SAVE AUTOMATION POLICY</button>
       <div id="sentinel-status" style="font-size:11px;color:var(--muted);margin-top:8px">Settings are stored by the Python backend.</div>
