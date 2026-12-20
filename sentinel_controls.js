@@ -8,6 +8,7 @@
     ai_enabled: false, mode: "assisted", auto_investigate: true,
     ollama_base_url: "http://127.0.0.1:11434",
     ollama_model: "qwen2.5:3b", ollama_timeout_seconds: 45,
+    suricata_enabled: false, suricata_eve_path: "/var/log/suricata/eve.json",
     agents: {triage:true, log_analysis:true, threat_intel:true, correlation:true, response:false}
   };
   let settings = JSON.parse(JSON.stringify(defaults));
@@ -193,6 +194,10 @@
         <div class="sentinel-row"><label>Ollama URL</label><input class="sentinel-number" id="s-ollama-url" style="width:190px;max-width:190px" value="http://127.0.0.1:11434"></div>
         <div class="sentinel-row"><label>Request timeout (sec)</label><input class="sentinel-number" id="s-ollama-timeout" type="number" min="5" max="180" value="45"></div>
       </div>
+      <div class="sentinel-section">
+        <div class="sentinel-row"><div><b>Suricata EVE ingestion</b><small>Read alert events from a local EVE JSONL file</small></div><input class="sentinel-switch" id="s-suricata-enabled" type="checkbox"></div>
+        <div class="sentinel-row"><label>EVE JSON path</label><input class="sentinel-number" id="s-suricata-path" style="width:210px;max-width:210px" value="/var/log/suricata/eve.json"></div>
+      </div>
       <div class="sentinel-section"><b style="font-size:13px">Specialised agents</b>
         <div class="sentinel-agent">Alert triage <input class="sentinel-switch" id="a-triage" type="checkbox"></div>
         <div class="sentinel-agent">Log analysis <input class="sentinel-switch" id="a-log_analysis" type="checkbox"></div>
@@ -231,6 +236,8 @@
     check("s-investigate",settings.auto_investigate);
     set("s-model",settings.ollama_model); set("s-ollama-url",settings.ollama_base_url);
     set("s-ollama-timeout",settings.ollama_timeout_seconds);
+    check("s-suricata-enabled",settings.suricata_enabled);
+    set("s-suricata-path",settings.suricata_eve_path);
     Object.entries(settings.agents||{}).forEach(([k,v])=>check("a-"+k,v));
   }
   function saveSettings() {
@@ -241,6 +248,8 @@
       ai_enabled:checked("s-ai"),mode,auto_investigate:checked("s-investigate"),
       ollama_model:val("s-model").trim(),ollama_base_url:val("s-ollama-url").trim(),
       ollama_timeout_seconds:Number(val("s-ollama-timeout")),
+      suricata_enabled:checked("s-suricata-enabled"),
+      suricata_eve_path:val("s-suricata-path").trim(),
       agents:{triage:checked("a-triage"),log_analysis:checked("a-log_analysis"),
         threat_intel:checked("a-threat_intel"),correlation:checked("a-correlation"),response:checked("a-response")}
     };
