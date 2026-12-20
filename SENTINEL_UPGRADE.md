@@ -175,3 +175,10 @@ installed Qt, Scapy, firewall and Ollama environment.
 - Successful inference marks the model ONLINE and records the last-success
   timestamp; a failed request marks it OFFLINE and records a bounded error.
 - No network health probe is run on the GUI thread.
+
+## Ollama endpoint policy
+
+- Persisted settings accept only localhost HTTP endpoints (localhost,
+  127.0.0.1, or ::1) and reject URL credentials.
+- Invalid or remote endpoint updates are ignored; the last known-safe local
+  endpoint remains active.
