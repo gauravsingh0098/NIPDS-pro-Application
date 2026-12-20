@@ -63,11 +63,18 @@ from PyQt6.QtCore import Qt, QUrl, QTimer, pyqtSignal, QObject, QThread
 from PyQt6.QtGui import QColor, QPalette
 
 try:
-    from scapy.all import sniff, IP, TCP, UDP, ICMP, Raw
-    from scapy.arch.windows import get_windows_if_list
+    from scapy.all import sniff, IP, TCP, UDP, ICMP, Raw, get_if_list, get_if_addr
     SCAPY_OK = True
 except ImportError:
     SCAPY_OK = False
+
+# Windows-only adapter enumeration; Linux uses Scapy's portable interface API.
+get_windows_if_list = None
+if SCAPY_OK and platform.system() == "Windows":
+    try:
+        from scapy.arch.windows import get_windows_if_list
+    except ImportError:
+        get_windows_if_list = None
 
 # ── System monitoring (psutil + optional GPU) ──────────────────────────────────
 try:
@@ -1279,36 +1286,60 @@ class IPDSWindow(QMainWindow):
         if not SCAPY_OK:
             self.iface_combo.addItem("(Scapy not installed)")
             return
+
         try:
-            ifaces = get_windows_if_list()
-            skip   = {"Filter","Scheduler","Driver","Loopback","Pseudo",
-                      "Kernel","Virtual","VPN","TAP","Hyper-V"}
-            real   = [i for i in ifaces
-                      if not any(s in i.get("name","") for s in skip)
-                      and i.get("guid")]
-            real.sort(key=lambda x: 0 if "Wi-Fi" in x.get("name","") else 1)
-            for i in real:
-                ips   = [ip for ip in i.get("ips",[])
-                         if ip.startswith(("192.","10.","172."))]
-                label = f"{i['name']}  ({ips[0]})" if ips else i["name"]
-                npf   = f"\\Device\\NPF_{i['guid']}"
-                self.iface_map[label] = npf
-                self.iface_combo.addItem(label)
+            if platform.system() == "Windows":
+                if get_windows_if_list is None:
+                    raise RuntimeError("Windows adapter enumeration is unavailable.")
+                ifaces = get_windows_if_list()
+                skip = {"Filter", "Scheduler", "Driver", "Loopback", "Pseudo",
+                        "Kernel", "Virtual", "VPN", "TAP", "Hyper-V"}
+                real = [item for item in ifaces
+                        if not any(term in item.get("name", "") for term in skip)
+                        and item.get("guid")]
+                real.sort(key=lambda item: 0 if "Wi-Fi" in item.get("name", "") else 1)
+                for item in real:
+                    ips = [ip for ip in item.get("ips", [])
+                           if ip.startswith(("192.", "10.", "172."))]
+                    label = f"{item['name']}  ({ips[0]})" if ips else item["name"]
+                    self.iface_map[label] = f"\\\\Device\\\\NPF_{item['guid']}"
+                    self.iface_combo.addItem(label)
+            else:
+                for name in get_if_list():
+                    if name == "lo":
+                        continue
+                    state_path = os.path.join("/sys/class/net", name, "operstate")
+                    try:
+                        with open(state_path, "r", encoding="utf-8") as state_file:
+                            if state_file.read().strip() != "up":
+                                continue
+                    except OSError:
+                        pass
+                    try:
+                        address = get_if_addr(name)
+                    except Exception:
+                        address = "0.0.0.0"
+                    label = f"{name}  ({address})" if address != "0.0.0.0" else name
+                    self.iface_map[label] = name
+                    self.iface_combo.addItem(label)
+
             if not self.iface_map:
-                self.iface_combo.addItem("(no interfaces found — install Npcap)")
-                log.warning("No real network interfaces detected.")
-        except Exception as e:
-            log.error(f"Interface error: {e}")
-            self.iface_combo.addItem("Wi-Fi")
+                self.iface_combo.addItem("(no active interfaces found)")
+                log.warning("No active network interfaces detected.")
+        except Exception as exc:
+            log.error("Interface enumeration failed: %s", exc)
+            self.iface_combo.addItem("(interface detection failed)")
 
     # ── Capture control ───────────────────────────────────────────────────────
     def _start(self):
         label = self.iface_combo.currentText()
         iface = self.iface_map.get(label)
         if not iface:
+            detail = ("Install Npcap and restart as Administrator."
+                      if platform.system() == "Windows"
+                      else "Check that a network interface is active and run with capture permissions (sudo).")
             QMessageBox.warning(self, "No Interface",
-                "No valid interface selected.\n"
-                "Install Npcap (npcap.com) and restart as Administrator.")
+                "No active network interface is selected.\\n" + detail)
             return
 
         self.worker = CaptureWorker(iface, self.engine, self.response.blocked_set(),
