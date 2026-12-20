@@ -184,7 +184,12 @@ class SentinelAgentOrchestrator:
             if not agents.get(key, False):
                 return
             self._emit_progress(context, role, "started", "Analysing supplied IPDS telemetry.")
-            result = self._ask(client, role, task, inputs)
+            try:
+                result = self._ask(client, role, task, inputs)
+            except Exception:
+                self._emit_progress(context, role, "failed",
+                                    "This agent could not complete its local model request.")
+                raise
             outputs[key] = result
             try:
                 confidence = max(0, min(100, int(result.get("confidence", 0) or 0)))
