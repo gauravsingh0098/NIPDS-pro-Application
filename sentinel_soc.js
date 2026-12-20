@@ -171,7 +171,7 @@
     }
 
     /* Sentinel Overview v2 — compact glass SOC workspace */
-    #sentinel-command-center{max-width:none;margin:0;padding:18px 22px 26px 92px}
+    #sentinel-command-center{max-width:none;margin:0;padding:18px 22px 26px 22px} body{padding-left:76px}
     #hero-section,#tab-overview>.section-title,#tab-overview>.main{display:none!important}
     nav{position:fixed!important;z-index:500;left:0;top:0;bottom:0;width:76px;height:100vh;min-height:0;
       padding:14px 8px!important;display:flex!important;flex-direction:column;justify-content:flex-start!important;
@@ -248,7 +248,7 @@
     .soc-hidden-legacy{display:none!important}
     @media(max-width:1100px){#sentinel-command-center{padding-right:14px}.soc-overview-grid{grid-template-columns:1fr}
       .soc-side-stack{grid-template-columns:1fr 1fr;grid-template-rows:auto}.soc-bottom-grid{grid-template-columns:repeat(2,1fr)}}
-    @media(max-width:650px){#sentinel-command-center{padding:12px 10px 20px 84px}.soc-head{align-items:flex-start;flex-direction:column}
+    @media(max-width:650px){body{padding-left:68px}#sentinel-command-center{padding:12px 10px 20px 10px}.soc-head{align-items:flex-start;flex-direction:column}
       .soc-side-stack,.soc-lower-grid{grid-template-columns:1fr}.soc-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
       .soc-globe-stage{height:250px}.soc-globe-overlay{left:8px;top:8px;max-width:145px}.soc-globe-overlay span{font-size:8px}
       nav{width:68px;padding:10px 6px!important}.nav-links a{width:52px}.nav-right .nav-btn,.nav-right .sentinel-btn{width:50px}}
