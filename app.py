@@ -1415,34 +1415,9 @@ class IPDSWindow(QMainWindow):
             score = float(a.get("threat_score", 0) or 0)
             src_ip = p.get("src", "")
 
-            sentinel_auto_block = (
-                policy.get("ai_enabled")
-                and policy.get("mode") == "autonomous"
-                and policy.get("auto_block")
-                and policy.get("agents", {}).get("response", False)
-                and score >= policy.get("min_threat_score", 80)
-                and estimated_confidence >= policy.get("min_confidence", 90)
-            )
-            if sentinel_auto_block:
-                try:
-                    address = ipaddress.ip_address(src_ip)
-                    # Only public routable source IPs are eligible. Private,
-                    # loopback, link-local, multicast and reserved ranges fail closed.
-                    if address.is_global and not self.response.is_blocked(src_ip):
-                        self.response.respond(
-                            src_ip, "TEMP_BLOCK",
-                            "Sentinel autonomous policy: "
-                            + str(a.get("msg", "high-confidence threat")),
-                            duration_seconds=int(policy.get("temporary_block_minutes", 5)) * 60,
-                        )
-                        log.warning(
-                            "[Sentinel] Temporary block executed for %s "
-                            "(severity=%s score=%.1f estimated_confidence=%s)",
-                            src_ip, a.get("sev"), score, estimated_confidence,
-                        )
-                except ValueError:
-                    log.warning("[Sentinel] Skipped invalid source IP: %r", src_ip)
-
+            # Sentinel's Ollama agents are advisory in this phase. They do not
+            # execute firewall actions; the legacy IPDS IPS engine below keeps
+            # its existing signature-driven behaviour.
             # Preserve the original IPS mode behaviour for existing IPDS users.
             # In Sentinel autonomous mode, cap engine permanent-block requests
             # to temporary blocks; permanent firewall changes stay out of scope.
