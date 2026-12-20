@@ -6,18 +6,22 @@ on:
       - sentinel-ai-upgrade
   pull_request:
     branches:
+      - main
       - sentinel-ai-upgrade
 
 jobs:
   sentinel-unit-tests:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
       - name: Compile Sentinel modules
         run: python -m py_compile app.py sentinel_agents.py sentinel_settings.py sentinel_behavior.py sentinel_suricata.py
       - name: Check Sentinel JavaScript syntax
