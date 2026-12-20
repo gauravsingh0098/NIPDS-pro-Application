@@ -31,7 +31,7 @@ class SentinelAgentUnitTests(unittest.TestCase):
             self.assertFalse(settings.get()["ai_enabled"])
             self.assertEqual(settings.get()["ollama_model"], "qwen2.5:3b")
 
-    def test_settings_reject_non_local_ollama_url_at_runtime_layer(self):
+    def test_settings_persist_local_ollama_url(self):
         with tempfile.TemporaryDirectory() as directory:
             settings = SentinelSettings(str(Path(directory) / "settings.json"))
             settings.update({"ollama_base_url": "http://127.0.0.1:11434"})
