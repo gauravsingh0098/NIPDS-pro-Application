@@ -1302,7 +1302,7 @@ class IPDSWindow(QMainWindow):
                     ips = [ip for ip in item.get("ips", [])
                            if ip.startswith(("192.", "10.", "172."))]
                     label = f"{item['name']}  ({ips[0]})" if ips else item["name"]
-                    self.iface_map[label] = f"\\\\Device\\\\NPF_{item['guid']}"
+                    self.iface_map[label] = f"\\Device\\NPF_{item['guid']}"
                     self.iface_combo.addItem(label)
             else:
                 for name in get_if_list():
