@@ -388,6 +388,8 @@
             <span>AI WORKER · <b id="soc-worker-state">WAITING FOR TELEMETRY</b></span>
             <span>QUEUE · <b id="soc-worker-queue">—</b></span>
             <span>DROPPED · <b id="soc-worker-dropped">—</b></span>
+            <span>DB PENDING · <b id="soc-db-pending">—</b></span>
+            <span>DB DROPPED · <b id="soc-db-dropped">—</b></span>
           </div>
         </section>
       </div>
@@ -532,6 +534,10 @@
       String(Number(health.queue_depth) || 0) + "/" + String(Number(health.queue_capacity) || 0);
     if ($("soc-worker-dropped")) $("soc-worker-dropped").textContent =
       String(Number(health.dropped) || 0);
+    const db = health.packet_buffer && typeof health.packet_buffer === "object"
+      ? health.packet_buffer : {};
+    if ($("soc-db-pending")) $("soc-db-pending").textContent = String(Number(db.queued) || 0);
+    if ($("soc-db-dropped")) $("soc-db-dropped").textContent = String(Number(db.dropped) || 0);
   };
 
   const oldApply = window.sentinelApplySettings;
