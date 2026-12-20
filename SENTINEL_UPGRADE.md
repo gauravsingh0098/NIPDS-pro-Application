@@ -166,3 +166,12 @@ installed Qt, Scapy, firewall and Ollama environment.
 - The capture thread gets a bounded shutdown wait. The SQLite connection is
   closed only after capture has stopped; if the thread does not stop, shutdown
   logs the condition and leaves SQLite recovery to the next process start.
+
+## Local model availability telemetry
+
+- The health panel distinguishes the Sentinel worker thread from the Ollama
+  model service. Worker online does not imply the model is reachable.
+- Model status remains UNKNOWN until a real inference request succeeds or fails.
+- Successful inference marks the model ONLINE and records the last-success
+  timestamp; a failed request marks it OFFLINE and records a bounded error.
+- No network health probe is run on the GUI thread.
