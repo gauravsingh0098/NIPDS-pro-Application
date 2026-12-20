@@ -25,6 +25,7 @@ class SentinelBehaviorTests(unittest.TestCase):
         self.assertEqual(findings[0]["sid"], "SENTINEL-BEHAVIOR-PORTSCAN")
         self.assertEqual(findings[0]["action"], "ALERT")
         self.assertEqual(findings[0]["sev"], "MEDIUM")
+        self.assertTrue(findings[0]["advisory_only"])
 
     def test_port_scan_alert_has_cooldown(self):
         analyzer, now = self.make_analyzer()
