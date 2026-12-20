@@ -23,6 +23,83 @@
     :root[data-sentinel-theme="light"] body {background:var(--bg);color:var(--text)}
     :root[data-sentinel-theme="light"] nav {background:#fff}
     :root[data-sentinel-theme="light"] .terminal {background:#101827;color:#6ee7b7}
+    /* Restrained Liquid Glass visual layer — keeps the existing dashboard layout intact. */
+    :root:not([data-sentinel-theme="light"]) {
+      --bg:#070b16; --surface:rgba(17,25,43,.76); --surface2:rgba(25,36,59,.72);
+      --border:rgba(164,190,235,.16); --text:#edf4ff; --muted:#9aaac4;
+      --accent:#78e3ff; --accent2:#ff7fa7; --accent3:#8eaaff;
+      --accent4:#ffc879; --danger:#ff718d; --warning:#ffc879;
+      --safe:#75e6c1; --info:#8eaaff;
+    }
+    body {
+      background:
+        radial-gradient(ellipse at 12% 0%,rgba(48,102,190,.16),transparent 38%),
+        radial-gradient(ellipse at 88% 12%,rgba(104,77,190,.12),transparent 34%),
+        linear-gradient(145deg,#070b16 0%,#0a1222 52%,#080d19 100%);
+      color:var(--text);
+    }
+    nav,.nav {
+      background:rgba(8,14,27,.72)!important;
+      border-bottom:1px solid rgba(173,198,239,.13)!important;
+      box-shadow:0 8px 32px rgba(0,0,0,.16);
+      -webkit-backdrop-filter:blur(18px) saturate(145%);
+      backdrop-filter:blur(18px) saturate(145%);
+    }
+    .card,.metric-box,.stat-chip,.control-bar,.attack-item,.feed-item {
+      background:linear-gradient(145deg,rgba(24,36,59,.78),rgba(13,22,39,.72))!important;
+      border:1px solid rgba(173,198,239,.14)!important;
+      box-shadow:0 12px 32px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.045);
+      -webkit-backdrop-filter:blur(12px) saturate(130%);
+      backdrop-filter:blur(12px) saturate(130%);
+    }
+    .card {border-radius:16px}
+    .metric-box,.stat-chip {border-radius:13px}
+    .card h2,.card h3 {color:#eaf3ff}
+    button,.sentinel-btn,.sentinel-save {
+      transition:transform .18s ease,border-color .18s ease,background-color .18s ease,box-shadow .18s ease;
+    }
+    button:hover,.sentinel-btn:hover {
+      transform:translateY(-1px);
+      box-shadow:0 6px 18px rgba(76,151,255,.12);
+    }
+    .sentinel-btn {
+      border-color:rgba(173,198,239,.2);
+      background:linear-gradient(145deg,rgba(42,59,88,.78),rgba(23,34,55,.82));
+      border-radius:10px;padding:8px 12px;
+    }
+    .sentinel-pill {border-radius:999px}
+    .terminal {
+      border:1px solid rgba(173,198,239,.14);
+      border-radius:12px;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
+    }
+    input,select,textarea {
+      accent-color:var(--accent);
+    }
+    ::-webkit-scrollbar {width:9px;height:9px}
+    ::-webkit-scrollbar-thumb {background:rgba(151,177,218,.28);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+    ::-webkit-scrollbar-thumb:hover {background-color:rgba(151,177,218,.45)}
+    :root[data-sentinel-theme="light"] body {
+      background:radial-gradient(ellipse at 10% 0%,rgba(91,155,240,.10),transparent 40%),linear-gradient(145deg,#f5f8fd,#eaf0f8);
+    }
+    :root[data-sentinel-theme="light"] nav,:root[data-sentinel-theme="light"] .nav {
+      background:rgba(255,255,255,.78)!important;border-bottom:1px solid rgba(65,91,130,.12)!important;
+      -webkit-backdrop-filter:blur(18px) saturate(145%);backdrop-filter:blur(18px) saturate(145%);
+    }
+    :root[data-sentinel-theme="light"] .card,
+    :root[data-sentinel-theme="light"] .metric-box,
+    :root[data-sentinel-theme="light"] .stat-chip,
+    :root[data-sentinel-theme="light"] .control-bar,
+    :root[data-sentinel-theme="light"] .attack-item,
+    :root[data-sentinel-theme="light"] .feed-item {
+      background:rgba(255,255,255,.78)!important;
+      border:1px solid rgba(91,117,157,.16)!important;
+      box-shadow:0 10px 28px rgba(43,65,99,.07),inset 0 1px 0 rgba(255,255,255,.8);
+      -webkit-backdrop-filter:blur(12px) saturate(130%);backdrop-filter:blur(12px) saturate(130%);
+    }
+    @media(prefers-reduced-motion:reduce) {
+      *,*::before,*::after {scroll-behavior:auto!important;transition:none!important;animation:none!important}
+    }
     .sentinel-tools{display:flex;gap:8px;align-items:center}
     .sentinel-btn{border:1px solid var(--border);background:var(--surface2);color:var(--text);
       border-radius:7px;padding:7px 11px;font:600 12px 'Outfit',sans-serif;cursor:pointer}
