@@ -49,6 +49,8 @@ from logging.handlers import RotatingFileHandler
 from threading import Event, Lock, Timer
 from typing import Optional
 
+from sentinel_settings import SentinelSettings
+
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QStatusBar, QSystemTrayIcon, QMenu,
@@ -1016,6 +1018,7 @@ class IPDSWindow(QMainWindow):
         self.db       = Database()
         self.engine   = DetectionEngine()
         self.metrics  = MetricsTracker()
+        self.sentinel_settings = SentinelSettings()
         self.response = ResponseEngine(
             self.db,
             on_block=self._on_block_cb,
@@ -1646,6 +1649,10 @@ class IPDSWindow(QMainWindow):
         };
         """)
 
+        # Send the persisted Sentinel policy to the dashboard.
+        policy_json = json.dumps(self.sentinel_settings.get(), ensure_ascii=True)
+        self._js("if(window.sentinelApplySettings)window.sentinelApplySettings(" + policy_json + ");")
+
         # JS bridge polling timer
         self._bridge_timer = QTimer()
         self._bridge_timer.timeout.connect(self._poll_js_bridge)
@@ -1687,6 +1694,26 @@ class IPDSWindow(QMainWindow):
             "window._ipds_pending_block||''", self._handle_block_cmd)
         self.web.page().runJavaScript(
             "window._ipds_pending_unblock||''", self._handle_unblock_cmd)
+        self.web.page().runJavaScript(
+            "window._sentinel_pending_settings||''", self._handle_sentinel_settings)
+
+    def _handle_sentinel_settings(self, val):
+        if not val:
+            return
+        self._js("window._sentinel_pending_settings=null;")
+        try:
+            incoming = json.loads(val)
+            policy = self.sentinel_settings.update(incoming)
+            log.warning("[Sentinel] Automation policy updated: enabled=%s mode=%s auto_block=%s",
+                        policy["ai_enabled"], policy["mode"], policy["auto_block"])
+            os.makedirs("logs", exist_ok=True)
+            with open("logs/sentinel_audit.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"ts": datetime.now(timezone.utc).isoformat(),
+                                     "event": "policy_updated", "policy": policy}) + "\\n")
+            policy_json = json.dumps(policy, ensure_ascii=True)
+            self._js("if(window.sentinelApplySettings)window.sentinelApplySettings(" + policy_json + ");")
+        except (ValueError, TypeError, OSError) as exc:
+            log.error("[Sentinel] Rejected invalid settings update: %s", exc)
 
     def _handle_block_cmd(self, val):
         if val:
