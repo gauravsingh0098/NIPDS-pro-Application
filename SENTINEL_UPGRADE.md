@@ -11,6 +11,25 @@ application and packet detection engine.
 - Persistent settings in `config/sentinel_settings.json`.
 - Policy changes are written to `logs/sentinel_audit.jsonl`.
 
+## SOC command center and live investigation stream
+
+- The overview includes a responsive SOC command center with live IPDS alert,
+  high-severity, blocked-IP, and uptime counters mirrored from existing
+  dashboard telemetry.
+- The AI orb and investigation stream update only from real Python-to-Qt
+  progress signals, real IPDS alerts, and completed investigation results.
+  No sample alerts or timer-generated AI messages are displayed.
+- Agent lifecycle events include queued, started, completed, and failed states
+  for triage, log analysis, threat intelligence, correlation, and advisory
+  response recommendation.
+- The global threat map remains the existing Geo Intelligence view and is
+  accessible from the command center; it continues to use the existing GeoIP
+  data pipeline.
+- Sentinel settings can be opened and closed independently of the AI master
+  switch, including outside-click and Escape-key dismissal.
+- Linux interface discovery uses Scapy's portable interface APIs; Windows
+  continues to use Npcap adapter enumeration.
+
 ## Phase 2 — local Ollama investigation pipeline
 
 - Uses Ollama's local HTTP API through Python's standard library; no Python
