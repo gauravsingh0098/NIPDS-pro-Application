@@ -197,7 +197,7 @@
     .nav-right .sentinel-tools{display:flex;flex-direction:column;width:100%;align-items:center}
     .nav-right .sentinel-btn{width:54px;padding:7px 2px;font-size:9px}
     .soc-head{align-items:center;margin:0 0 14px}
-    .soc-title{font-size:25px;letter-spacing:-.8px}
+    .soc-title{font-size:30px;letter-spacing:-.8px}
     .soc-head-actions{align-items:center}
     .soc-filterbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .soc-filter{border:1px solid rgba(112,164,169,.18);background:rgba(12,29,34,.76);color:#a8c2c1;
@@ -240,8 +240,8 @@
     .soc-log-compact{max-height:210px;min-height:150px}
     .soc-filter{padding:11px 14px;font-size:11px}
     .soc-action,.nav-right .nav-btn,.nav-right .sentinel-btn{min-height:44px;padding:10px 14px;font-size:12px}
-    .nav-links a{width:60px;height:54px;min-height:54px;font-size:11px!important}
-    .nav-links a:before{font-size:22px}
+    .nav-links a{width:60px;height:54px;min-height:54px;font-size:0!important}
+    .nav-links a:before{font-size:24px;line-height:1}
     .nav-right .nav-btn,.nav-right .sentinel-btn{width:60px}
     #sentinel-command-center{padding-top:22px;padding-bottom:30px}
     @media(max-width:1100px){.soc-globe-stage{height:clamp(420px,54vh,560px)}.soc-hero-panel{min-height:0}}
@@ -325,7 +325,7 @@
         <div class="soc-globe-stage">
           <canvas id="soc-globe-canvas" aria-label="Animated wireframe globe fallback"></canvas><div id="soc-globe-webgl" aria-label="Interactive 3D Earth threat globe"></div>
           <div class="soc-globe-overlay"><b>THREAT ACTIVITY</b><span id="soc-map-count">0 GEO EVENTS</span><div class="soc-side-sub" id="soc-map-state">Waiting for GeoIP observations</div></div>
-          <div class="soc-globe-hint">OPEN GEO INTELLIGENCE FOR FULL INTERACTIVE 3D EARTH ↗</div>
+          <div class="soc-globe-hint">DRAG TO ROTATE · SCROLL TO ZOOM · LIVE GEOIP</div>
         </div>
         <div class="soc-ai-bar">
           <div class="soc-orb" id="soc-ai-orb" data-state="idle"></div>
