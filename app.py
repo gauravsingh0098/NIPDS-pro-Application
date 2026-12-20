@@ -1756,8 +1756,8 @@ class IPDSWindow(QMainWindow):
         try:
             incoming = json.loads(val)
             policy = self.sentinel_settings.update(incoming)
-            log.warning("[Sentinel] Automation policy updated: enabled=%s mode=%s auto_block=%s",
-                        policy["ai_enabled"], policy["mode"], policy["auto_block"])
+            log.warning("[Sentinel] Automation policy updated: enabled=%s mode=%s auto_investigate=%s",
+                        policy["ai_enabled"], policy["mode"], policy["auto_investigate"])
             os.makedirs("logs", exist_ok=True)
             with open("logs/sentinel_audit.jsonl", "a", encoding="utf-8") as fh:
                 fh.write(json.dumps({"ts": datetime.now(timezone.utc).isoformat(),
