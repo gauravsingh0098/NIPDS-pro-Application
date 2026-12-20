@@ -211,7 +211,10 @@
     .soc-panel-caption{font:700 10px 'Space Mono',monospace;letter-spacing:1.3px;color:#9bb8b8;text-transform:uppercase}
     .soc-live-label{font:9px 'Space Mono',monospace;color:#19c0ba}
     .soc-globe-stage{height:320px;position:relative;display:grid;place-items:center;overflow:hidden}
-    #soc-globe-canvas{width:min(100%,680px);height:100%;display:block}
+    #soc-globe-canvas{width:min(100%,680px);height:100%;display:block;transition:opacity .3s}
+    #soc-globe-webgl{position:absolute;inset:0;opacity:0;transition:opacity .35s ease;pointer-events:auto}
+    #soc-globe-webgl.ready{opacity:1}
+    .soc-globe-stage.webgl-active #soc-globe-canvas{opacity:0}
     .soc-globe-overlay{position:absolute;left:18px;top:20px;max-width:190px;padding:12px;border:1px solid rgba(112,164,169,.16);
       border-radius:12px;background:rgba(5,18,22,.72);backdrop-filter:blur(14px)}
     .soc-globe-overlay b{display:block;font:700 10px 'Space Mono',monospace;color:#c9e5e3;margin-bottom:7px}
@@ -282,7 +285,7 @@
       <section class="soc-hero-panel">
         <div class="soc-hero-top"><div class="soc-panel-caption">Global threat surface</div><div class="soc-live-label">● LIVE · GEO DATA WHEN AVAILABLE</div></div>
         <div class="soc-globe-stage">
-          <canvas id="soc-globe-canvas" aria-label="Animated wireframe globe visualization"></canvas>
+          <canvas id="soc-globe-canvas" aria-label="Animated wireframe globe fallback"></canvas><div id="soc-globe-webgl" aria-label="Interactive 3D Earth threat globe"></div>
           <div class="soc-globe-overlay"><b>THREAT ACTIVITY</b><span id="soc-map-count">0 GEO EVENTS</span><div class="soc-side-sub" id="soc-map-state">Waiting for GeoIP observations</div></div>
           <div class="soc-globe-hint">OPEN GEO INTELLIGENCE FOR FULL INTERACTIVE 3D EARTH ↗</div>
         </div>
@@ -384,6 +387,7 @@
     if ($("soc-map-state")) $("soc-map-state").textContent = geoRows.length ? "GeoIP observations received" : "Waiting for GeoIP observations";
     if ($("soc-investigations")) $("soc-investigations").textContent = String(logs.filter(item => item.classList.contains("soc-log-item")).length ? logs.filter(item => item.textContent.includes("Investigation")).length : 0);
     drawGlobe();
+    syncSocGlobe();
   }
   function setAIState(state, title, description) {
     currentState = state;
@@ -569,8 +573,67 @@
     });
     globeAngle=(globeAngle+.12)%360;
   }
+  let socGlobeInstance = null;
+  function socGeoPoints() {
+    return (Array.isArray(window._geoAllRows)?window._geoAllRows:[]).filter(row =>
+      row && Number.isFinite(Number(row.latitude ?? row.lat)) &&
+      Number.isFinite(Number(row.longitude ?? row.lon))).slice(-250);
+  }
+  function syncSocGlobe() {
+    if (!socGlobeInstance) return;
+    try { socGlobeInstance.pointsData(socGeoPoints()); } catch (_) {}
+  }
+  function createSocGlobe3D() {
+    const host = $("soc-globe-webgl");
+    if (!host || !window.Globe || socGlobeInstance) return !!socGlobeInstance;
+    try {
+      socGlobeInstance = window.Globe({animateIn:true,waitForGlobeReady:true})(host)
+        .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
+        .bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png")
+        .backgroundImageUrl("https://unpkg.com/three-globe/example/img/night-sky.png")
+        .showAtmosphere(true).atmosphereColor("#39c9e8").atmosphereAltitude(.19)
+        .showGraticules(true)
+        .pointLat(d => Number(d.latitude ?? d.lat)).pointLng(d => Number(d.longitude ?? d.lon))
+        .pointColor(() => "#ff718b").pointAltitude(.025).pointRadius(.22)
+        .pointLabel(d => String(d.ip || d.city || d.country_name || "GeoIP source"));
+      const resize = () => {
+        if (socGlobeInstance && host.clientWidth && host.clientHeight) {
+          socGlobeInstance.width(host.clientWidth).height(host.clientHeight);
+        }
+      };
+      resize();
+      socGlobeInstance.controls().autoRotate = true;
+      socGlobeInstance.controls().autoRotateSpeed = .42;
+      socGlobeInstance.pointOfView({lat:18,lng:12,altitude:2.25},0);
+      host.classList.add("ready");
+      const stage = host.closest(".soc-globe-stage");
+      if (stage) stage.classList.add("webgl-active");
+      syncSocGlobe();
+      window.addEventListener("resize",resize);
+      return true;
+    } catch (error) {
+      console.warn("[Sentinel SOC] 3D overview globe unavailable; using canvas fallback.",error);
+      socGlobeInstance = null;
+      return false;
+    }
+  }
+  function loadSocGlobe3D() {
+    if (window.Globe) { createSocGlobe3D(); return; }
+    const existing = document.querySelector('script[src*="globe.gl@2.41.12"]');
+    if (existing) {
+      existing.addEventListener("load",createSocGlobe3D,{once:true});
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://unpkg.com/globe.gl@2.41.12/dist/globe.gl.min.js";
+    script.async = true;
+    script.onload = createSocGlobe3D;
+    script.onerror = () => console.warn("[Sentinel SOC] Globe.gl CDN unavailable; using animated canvas fallback.");
+    document.head.appendChild(script);
+  }
   let globeFrame=0;
   function animateGlobe(){drawGlobe();globeFrame=requestAnimationFrame(animateGlobe);}
+  loadSocGlobe3D();
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) animateGlobe(); else drawGlobe();
   window.addEventListener("resize",drawGlobe);
   window.sentinelSoc = {addLog,onProgress,refreshMetrics,drawGlobe,renderActivityChart};
