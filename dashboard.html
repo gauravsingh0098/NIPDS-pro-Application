@@ -705,6 +705,80 @@ block below.                     ║
 }
 
 </style>
+<style id="sentinel-liquid-glass-controls">
+/* Sentinel Liquid Glass interaction layer */
+:root { --glass-edge:rgba(180,235,255,.20); --glass-fill:rgba(17,34,48,.58); --glass-glow:rgba(25,192,186,.18); }
+button, .nav-btn, .ctrl-btn, .geo-map-btn, .btn-primary, .btn-secondary,
+.geo-block-btn, .geo-unblock-btn {
+  position:relative; isolation:isolate; overflow:hidden;
+  border:1px solid var(--glass-edge) !important;
+  border-radius:12px !important;
+  background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.035)) !important;
+  color:var(--text); backdrop-filter:blur(18px) saturate(155%);
+  -webkit-backdrop-filter:blur(18px) saturate(155%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 5px 18px rgba(0,0,0,.16);
+  transition:transform .22s cubic-bezier(.2,.8,.2,1),background .22s,border-color .22s,box-shadow .22s,color .22s;
+  cursor:pointer; pointer-events:auto; touch-action:manipulation;
+}
+button::before, .nav-btn::before, .ctrl-btn::before, .geo-map-btn::before,
+.btn-primary::before, .btn-secondary::before {
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,.18),transparent 42%,rgba(25,192,186,.08));
+  opacity:.65; z-index:-1;
+}
+button:hover, .nav-btn:hover, .ctrl-btn:hover, .geo-map-btn:hover,
+.btn-primary:hover, .btn-secondary:hover {
+  transform:translateY(-1px); border-color:rgba(91,225,221,.55) !important;
+  color:#eaffff; box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 24px rgba(0,190,190,.13);
+}
+button:active, .nav-btn:active, .ctrl-btn:active, .geo-map-btn:active,
+.btn-primary:active, .btn-secondary:active { transform:scale(.965); }
+button:focus-visible, .nav-btn:focus-visible, .ctrl-btn:focus-visible,
+.geo-map-btn:focus-visible, .nav-links a:focus-visible {
+  outline:2px solid rgba(65,220,220,.85); outline-offset:3px;
+}
+button:disabled { opacity:.42; cursor:not-allowed; transform:none; }
+.nav-links { gap:.55rem; align-items:center; flex-wrap:wrap; }
+.nav-links a { padding:9px 12px; border:1px solid transparent; border-radius:11px; transition:all .22s; }
+.nav-links a.active { background:linear-gradient(145deg,rgba(25,192,186,.18),rgba(255,255,255,.045)); border:1px solid rgba(25,192,186,.25); border-bottom-color:rgba(25,192,186,.45); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); }
+.nav-right { gap:8px; flex-wrap:wrap; justify-content:flex-start; }
+.nav-btn, .ctrl-btn, .btn-primary, .btn-secondary { min-height:36px; padding:8px 14px; }
+.geo-map-btn { min-width:38px; min-height:38px; }
+.geo-visual-layout { display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:14px; align-items:stretch; }
+#geoMapWrap { min-width:0; height:480px; border-radius:16px; background:radial-gradient(ellipse at 50% 42%,#0b2435 0%,#030b15 62%,#01050c 100%); box-shadow:inset 0 0 70px rgba(0,170,220,.12),0 0 0 1px rgba(110,220,255,.13); }
+#geoGlobe { position:absolute; inset:0; display:none; overflow:hidden; cursor:grab; }
+#geoGlobe:active { cursor:grabbing; }
+#geoGlobe canvas { display:block; width:100%; height:100%; outline:none; }
+#geoMapWrap.globe-ready #geoGlobe { display:block; }
+#geoMapWrap.globe-ready #geoMapCanvas { display:none; }
+#geoMapWrap.globe-ready::after { opacity:.25; pointer-events:none; }
+.geo-globe-side { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.geo-glass-panel { padding:14px; border-radius:15px; border:1px solid rgba(165,220,245,.15); background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.018)); backdrop-filter:blur(18px); box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
+.geo-side-kicker { color:#7f9cac; font:600 .59rem 'Space Mono',monospace; letter-spacing:1.5px; text-transform:uppercase; }
+.geo-side-value { color:#e7fbff; font:700 1.55rem 'Space Mono',monospace; margin-top:6px; }
+.geo-side-caption { color:#8197a5; font-size:.69rem; line-height:1.55; margin-top:5px; }
+.geo-side-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid rgba(190,225,245,.08); font-size:.72rem; color:#a9bdc9; }
+.geo-side-row:last-child { border-bottom:0; }
+.geo-side-row strong { font:700 .75rem 'Space Mono',monospace; color:#e9fbff; }
+.geo-map-toolbar { display:flex; flex-wrap:wrap; justify-content:flex-start; align-items:center; gap:8px; width:100%; margin-top:10px; }
+.geo-map-toolbar button { min-height:34px; }
+.geo-map-toolbar .badge { margin-left:auto; }
+@media(max-width:980px) {
+  .geo-visual-layout { grid-template-columns:1fr; }
+  .geo-globe-side { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media(max-width:700px) {
+  nav { height:auto; min-height:60px; padding:10px 14px; flex-wrap:wrap; gap:10px; }
+  .nav-links { order:3; width:100%; gap:4px; overflow-x:auto; flex-wrap:nowrap; }
+  .nav-links a { white-space:nowrap; font-size:.74rem; }
+  .nav-right { margin-left:auto; }
+  .geo-globe-side { grid-template-columns:1fr 1fr; }
+  #geoMapWrap { height:380px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  button, .nav-btn, .ctrl-btn, .geo-map-btn, .nav-links a { transition:none !important; }
+}
+</style>
 </head>
 <body>
 
@@ -2691,13 +2765,16 @@ window.onload = () => {
         <div class="card-title">
           🗺 Geo Threat Map — Attack Origin Visualization
         </div>
-        <div style="display:flex;align-items:center;gap:10px;">
-          <button class="ctrl-btn" onclick="geoMapReset()" style="font-size:.72rem">Reset Zoom</button>
-          <button class="ctrl-btn" onclick="geoMapToggleLines()" id="geoMapLinesBtn" style="font-size:.72rem">Hide Lines</button>
-          <span class="badge live">REAL-TIME</span>
-        </div>
       </div>
+      <div class="geo-map-toolbar" aria-label="Globe controls">
+        <button class="ctrl-btn" onclick="geoMapReset()" type="button">⌖ Reset view</button>
+        <button class="ctrl-btn" onclick="geoGlobeToggleRotate()" id="geoRotateBtn" type="button">Ⅱ Pause rotation</button>
+        <button class="ctrl-btn" onclick="geoMapToggleLines()" id="geoMapLinesBtn" type="button">Hide attack paths</button>
+        <span class="badge live">LIVE GEOIP</span>
+      </div>
+      <div class="geo-visual-layout" style="margin-top:12px;">
       <div id="geoMapWrap">
+        <div id="geoGlobe" aria-label="Interactive three-dimensional Earth threat globe"></div>
         <canvas id="geoMapCanvas"></canvas>
         <div class="geo-map-legend">
           <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#ff4d6d"></div>Malicious</div>
@@ -2714,6 +2791,26 @@ window.onload = () => {
           <div style="font-size:2rem;opacity:.3">🌍</div>
           <div style="font-size:.85rem">No geo data yet — start packet capture</div>
         </div>
+      </div>
+      <aside class="geo-globe-side" aria-label="Live geographic threat summary">
+        <div class="geo-glass-panel">
+          <div class="geo-side-kicker">Geospatial telemetry</div>
+          <div class="geo-side-value" id="geo-globe-points">0</div>
+          <div class="geo-side-caption">Mapped public IP locations from the live GeoIP feed.</div>
+        </div>
+        <div class="geo-glass-panel">
+          <div class="geo-side-kicker">Elevated threat locations</div>
+          <div class="geo-side-value" id="geo-globe-risk" style="color:#ff7087">0</div>
+          <div class="geo-side-caption">Locations with a threat score of 40 or higher.</div>
+        </div>
+        <div class="geo-glass-panel" style="flex:1;">
+          <div class="geo-side-kicker">Globe interaction</div>
+          <div class="geo-side-row"><span>Drag</span><strong>Rotate</strong></div>
+          <div class="geo-side-row"><span>Scroll</span><strong>Zoom</strong></div>
+          <div class="geo-side-row"><span>Click marker</span><strong>IP details</strong></div>
+          <div class="geo-side-caption" id="geo-globe-status" role="status">Preparing 3D renderer…</div>
+        </div>
+      </aside>
       </div>
     </div>
 
@@ -3032,6 +3129,7 @@ window.ingestGeoData = function(data) {
     // Python pushes data before the user has opened the geo tab).
     // Drive map particle refresh (no canvas init — that's triggered by showTab only)
     geoMapRender();
+    _geoGlobeRefresh();
     // If the pending-init flag was set (data arrived before tab was opened),
     // try to init now in case the tab has since been shown.
     if (_mapInitPending) _initMap();
@@ -3826,6 +3924,12 @@ window.exportGeoCSV = function() {
 //     Fully self-contained. No external libs. QWebEngineView safe.
 // ════════════════════════════════════════════════════════════════════════════
 var _mapCanvas, _mapCtx, _mapAnimId;
+var _geoGlobeInstance = null;
+var _geoGlobeLoading = false;
+var _geoGlobeReady = false;
+var _geoGlobeRotate = true;
+var _geoGlobeScriptRequested = false;
+var _geoGlobeResizeObserver = null;
 var _mapAnimParticles = [];
 var _mapScale         = 1;
 var _mapDrag          = false;
@@ -4168,6 +4272,169 @@ function _buildMapCache(W, H) {
 // ── Spam-free _initMap: only initialise when the tab is actually visible ───────
 var _mapInitPending = false;   // true if we're waiting for tab to become visible
 
+function _geoGlobeSetStatus(message) {
+  var el = document.getElementById('geo-globe-status');
+  if (el) el.textContent = message;
+}
+
+function _geoGlobeColor(row) {
+  if (row.is_tor || row.is_vpn) return '#b66cff';
+  if (row.is_blocked || row.threat_status === 'BLOCKED' || (Number(row.threat_score)||0) >= 70) return '#ff4d6d';
+  if ((Number(row.threat_score)||0) >= 40) return '#ffaa00';
+  if (row.cloud_provider) return '#4d9fff';
+  return '#21c9c3';
+}
+
+function _geoGlobeValidRows() {
+  return (_geoAllRows || []).filter(function(row) {
+    var lat = Number(row.latitude), lng = Number(row.longitude);
+    return Number.isFinite(lat) && Number.isFinite(lng) &&
+      Math.abs(lat) <= 90 && Math.abs(lng) <= 180 &&
+      !row.is_private && !row.is_loopback;
+  });
+}
+
+function _geoGlobeRefresh() {
+  var rows = _geoGlobeValidRows();
+  var pointsEl = document.getElementById('geo-globe-points');
+  var riskEl = document.getElementById('geo-globe-risk');
+  if (pointsEl) pointsEl.textContent = String(rows.length);
+  if (riskEl) riskEl.textContent = String(rows.filter(function(r) {
+    return Number(r.threat_score || 0) >= 40 || r.is_blocked;
+  }).length);
+  if (!_geoGlobeInstance) return;
+
+  var points = rows.map(function(r) {
+    return Object.assign({}, r, {
+      _globeColor: _geoGlobeColor(r),
+      _globeAltitude: Math.min(.22, .055 + (Number(r.threat_score)||0) / 700),
+      _globeRadius: r.is_blocked ? .42 : .28
+    });
+  });
+
+  // Only draw an attack arc when the backend supplies a real destination
+  // coordinate. Never invent a destination or fabricate attack telemetry.
+  var arcs = rows.filter(function(r) {
+    var lat = Number(r.destination_latitude || r.dst_latitude);
+    var lng = Number(r.destination_longitude || r.dst_longitude);
+    return (Number(r.attack_count)||0) > 0 &&
+      Number.isFinite(lat) && Number.isFinite(lng) &&
+      Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  }).map(function(r) {
+    return {
+      startLat:Number(r.latitude), startLng:Number(r.longitude),
+      endLat:Number(r.destination_latitude || r.dst_latitude),
+      endLng:Number(r.destination_longitude || r.dst_longitude),
+      color:_geoGlobeColor(r), ip:r.ip
+    };
+  });
+
+  _geoGlobeInstance.pointsData(points);
+  _geoGlobeInstance.arcsData(_geoShowLines ? arcs : []);
+  _geoGlobeSetStatus(_geoGlobeReady
+    ? (points.length ? '3D Earth active · live GeoIP points' : '3D Earth active · waiting for public GeoIP records')
+    : '2D fallback active · WebGL globe unavailable');
+}
+
+function _geoGlobeCreate() {
+  var host = document.getElementById('geoGlobe');
+  var wrap = document.getElementById('geoMapWrap');
+  if (!host || !wrap || !host.clientWidth || !host.clientHeight || !window.Globe) return false;
+  try {
+    _geoGlobeInstance = window.Globe({ animateIn:true, waitForGlobeReady:true })(host)
+      .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
+      .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
+      .backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png')
+      .showAtmosphere(true)
+      .atmosphereColor('#39c9e8')
+      .atmosphereAltitude(.19)
+      .showGraticules(true)
+      .pointLat('latitude')
+      .pointLng('longitude')
+      .pointColor('_globeColor')
+      .pointAltitude('_globeAltitude')
+      .pointRadius('_globeRadius')
+      .pointResolution(12)
+      .pointLabel(function(d) {
+        return '<div style="padding:7px 9px;color:#e9fbff;background:rgba(3,12,22,.94);border:1px solid rgba(70,210,220,.35);border-radius:9px;font:12px Space Mono,monospace">' +
+          '<b>' + _esc(d.ip || 'Unknown IP') + '</b><br>' +
+          _esc(d.city || d.country_name || d.country || 'Unknown location') +
+          '<br>Threat: ' + Number(d.threat_score || 0).toFixed(1) + '</div>';
+      })
+      .onPointClick(function(point) { if (point && point.ip) openGeoPanel(point.ip); })
+      .arcStartLat('startLat')
+      .arcStartLng('startLng')
+      .arcEndLat('endLat')
+      .arcEndLng('endLng')
+      .arcColor('color')
+      .arcAltitude(.24)
+      .arcStroke(.45)
+      .arcDashLength(.38)
+      .arcDashGap(.22)
+      .arcDashAnimateTime(1900)
+      .width(host.clientWidth)
+      .height(host.clientHeight);
+
+    var controls = _geoGlobeInstance.controls();
+    controls.enableDamping = true;
+    controls.dampingFactor = .08;
+    controls.autoRotate = _geoGlobeRotate;
+    controls.autoRotateSpeed = .38;
+    controls.minDistance = 115;
+    controls.maxDistance = 420;
+    _geoGlobeInstance.pointOfView({ lat:22, lng:15, altitude:2.15 }, 0);
+    wrap.classList.add('globe-ready');
+    _geoGlobeReady = true;
+    _geoGlobeSetStatus('3D Earth active · drag to rotate, scroll to zoom');
+    _geoGlobeRefresh();
+
+    if (window.ResizeObserver && !_geoGlobeResizeObserver) {
+      _geoGlobeResizeObserver = new ResizeObserver(function() {
+        if (_geoGlobeInstance && host.clientWidth && host.clientHeight) {
+          _geoGlobeInstance.width(host.clientWidth).height(host.clientHeight);
+        }
+      });
+      _geoGlobeResizeObserver.observe(host);
+    }
+    return true;
+  } catch (err) {
+    console.error('[GeoIntel] 3D globe initialization failed:', err);
+    _geoGlobeSetStatus('3D renderer unavailable · using 2D map fallback');
+    return false;
+  }
+}
+
+function _geoGlobeInit() {
+  var host = document.getElementById('geoGlobe');
+  if (!host || _geoGlobeInstance || _geoGlobeLoading) return;
+  if (!host.clientWidth || !host.clientHeight) return;
+  if (window.Globe) { _geoGlobeCreate(); return; }
+  if (_geoGlobeScriptRequested) return;
+  _geoGlobeScriptRequested = true;
+  _geoGlobeLoading = true;
+  _geoGlobeSetStatus('Loading WebGL globe library…');
+  var script = document.createElement('script');
+  script.src = 'https://unpkg.com/globe.gl@2.41.12/dist/globe.gl.min.js';
+  script.async = true;
+  script.onload = function() {
+    _geoGlobeLoading = false;
+    if (!_geoGlobeCreate()) _geoGlobeSetStatus('3D globe could not start · using 2D map');
+  };
+  script.onerror = function() {
+    _geoGlobeLoading = false;
+    _geoGlobeSetStatus('WebGL library unavailable · 2D map fallback active');
+    console.warn('[GeoIntel] Globe library failed to load; retaining canvas map.');
+  };
+  document.head.appendChild(script);
+}
+
+function geoGlobeToggleRotate() {
+  _geoGlobeRotate = !_geoGlobeRotate;
+  if (_geoGlobeInstance) _geoGlobeInstance.controls().autoRotate = _geoGlobeRotate;
+  var btn = document.getElementById('geoRotateBtn');
+  if (btn) btn.textContent = _geoGlobeRotate ? 'Ⅱ Pause rotation' : '▶ Resume rotation';
+}
+
 function _initMap() {
   var wrap = document.getElementById('geoMapWrap');
   if (!wrap) return;
@@ -4214,12 +4481,14 @@ function _initMap() {
   // Initial static draw (shows "loading…" until data arrives)
   _geoMapDraw();
   _mapStartIdleTimer();
+  _geoGlobeInit();
   console.log('[GeoIntel] Map initialised', W, '×', H);
 }
 
 // Exposed publicly so showTab('geo') can trigger init/resize ONCE per tab open.
 // All _flush_geo / geoMapRender calls MUST NOT call _geoInitMap.
 window._geoInitMap = function() {
+  _geoGlobeInit();
   if (_mapCanvas) {
     // Already running — just resize if layout changed
     var wrap = document.getElementById('geoMapWrap');
@@ -4227,6 +4496,7 @@ window._geoInitMap = function() {
       _mapCanvas.width  = wrap.clientWidth;
       _mapCanvas.height = wrap.clientHeight;
     }
+    _geoGlobeRefresh();
     return;
   }
   // If a previous attempt was blocked (tab was hidden), retry now
@@ -4269,12 +4539,16 @@ function _mapStartIdleTimer() {
   }, 500);
 }
 
-function geoMapReset() { _mapPan = {x:0, y:0}; _mapScale = 1; _mapOffscreen = null; _mapCacheKey = ''; }
+function geoMapReset() {
+  _mapPan = {x:0, y:0}; _mapScale = 1; _mapOffscreen = null; _mapCacheKey = '';
+  if (_geoGlobeInstance) _geoGlobeInstance.pointOfView({lat:22,lng:15,altitude:2.15}, 700);
+}
 
 function geoMapToggleLines() {
   _geoShowLines = !_geoShowLines;
   var btn = document.getElementById('geoMapLinesBtn');
-  if (btn) btn.textContent = _geoShowLines ? 'Hide Lines' : 'Show Lines';
+  if (btn) btn.textContent = _geoShowLines ? 'Hide attack paths' : 'Show attack paths';
+  _geoGlobeRefresh();
   if (!_geoShowLines) {
     // Purge all particles so the map returns to a clean static state
     _mapAnimParticles = [];
