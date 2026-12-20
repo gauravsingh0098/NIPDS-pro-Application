@@ -182,3 +182,20 @@ installed Qt, Scapy, firewall and Ollama environment.
   127.0.0.1, or ::1) and reject URL credentials.
 - Invalid or remote endpoint updates are ignored; the last known-safe local
   endpoint remains active.
+
+## Optional Suricata EVE ingestion
+
+- Sentinel can optionally read a local Suricata `eve.json` JSONL file.
+- Enable **Suricata EVE ingestion** in Sentinel settings and set the EVE file
+  path (Kali default: `/var/log/suricata/eve.json`).
+- The tailer is read-only, starts at the end of the existing file, handles
+  file rotation/truncation, ignores non-alert event types, and bounds duplicate
+  tracking.
+- Normalized Suricata alerts enter the existing IPDS alert pipeline and can be
+  investigated by Sentinel AI when automatic investigation is enabled.
+- Imported Suricata alerts are advisory only (`action=ALERT`); they do not
+  directly request firewall blocks.
+- The SOC health panel shows whether the EVE reader is disabled, waiting for
+  the file, watching, or in an error state.
+- The integration is disabled by default. The Suricata service and EVE file
+  must be configured separately on the host.
