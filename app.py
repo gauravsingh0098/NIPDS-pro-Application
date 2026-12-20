@@ -1386,9 +1386,51 @@ class IPDSWindow(QMainWindow):
                     except Exception as exc:
                         log.error(f"[GeoTrack] on_attack error for {src_ip_for_geo}: {exc}")
 
-            # Auto-response (IPS mode gates HIGH/CRITICAL)
+            # Existing IPDS IPS response remains available. Sentinel adds a
+            # separate, policy-gated temporary response path; it never asks the
+            # LLM to run shell commands or create permanent firewall rules.
+            policy = self.sentinel_settings.get()
+            severity_confidence = {"CRITICAL": 98, "HIGH": 92, "MEDIUM": 75, "LOW": 55}
+            estimated_confidence = severity_confidence.get(a.get("sev", "LOW"), 50)
+            score = float(a.get("threat_score", 0) or 0)
+            src_ip = p.get("src", "")
+
+            sentinel_auto_block = (
+                policy.get("ai_enabled")
+                and policy.get("mode") == "autonomous"
+                and policy.get("auto_block")
+                and policy.get("agents", {}).get("response", False)
+                and score >= policy.get("min_threat_score", 80)
+                and estimated_confidence >= policy.get("min_confidence", 90)
+            )
+            if sentinel_auto_block:
+                try:
+                    address = ipaddress.ip_address(src_ip)
+                    # Only public routable source IPs are eligible. Private,
+                    # loopback, link-local, multicast and reserved ranges fail closed.
+                    if address.is_global and not self.response.is_blocked(src_ip):
+                        self.response.respond(
+                            src_ip, "TEMP_BLOCK",
+                            "Sentinel autonomous policy: "
+                            + str(a.get("msg", "high-confidence threat")),
+                        )
+                        log.warning(
+                            "[Sentinel] Temporary block executed for %s "
+                            "(severity=%s score=%.1f estimated_confidence=%s)",
+                            src_ip, a.get("sev"), score, estimated_confidence,
+                        )
+                except ValueError:
+                    log.warning("[Sentinel] Skipped invalid source IP: %r", src_ip)
+
+            # Preserve the original IPS mode behaviour for existing IPDS users.
+            # In Sentinel autonomous mode, cap engine permanent-block requests
+            # to temporary blocks; permanent firewall changes stay out of scope.
             if self.ips_mode or a["action"] in ("PERM_BLOCK", "TEMP_BLOCK"):
-                self.response.respond(p["src"], a["action"], a["msg"])
+                response_action = a["action"]
+                if policy.get("ai_enabled") and policy.get("mode") == "autonomous":
+                    if response_action == "PERM_BLOCK":
+                        response_action = "TEMP_BLOCK"
+                self.response.respond(src_ip, response_action, a["msg"])
 
             # ── Buffer ingestAlert payload ─────────────────────────────────────
             action_str_js = ("block"  if a.get("action") in ("PERM_BLOCK","TEMP_BLOCK") else
@@ -1709,7 +1751,7 @@ class IPDSWindow(QMainWindow):
             os.makedirs("logs", exist_ok=True)
             with open("logs/sentinel_audit.jsonl", "a", encoding="utf-8") as fh:
                 fh.write(json.dumps({"ts": datetime.now(timezone.utc).isoformat(),
-                                     "event": "policy_updated", "policy": policy}) + "\\n")
+                                     "event": "policy_updated", "policy": policy}) + "\n")
             policy_json = json.dumps(policy, ensure_ascii=True)
             self._js("if(window.sentinelApplySettings)window.sentinelApplySettings(" + policy_json + ");")
         except (ValueError, TypeError, OSError) as exc:
