@@ -1974,6 +1974,12 @@ class IPDSWindow(QMainWindow):
             var mb=document.getElementById('m-blocked');
             if(mb) mb.textContent='{snap["blocked_cnt"]}';
         }})();""")
+        if self._page_loaded:
+            health_payload = json.dumps(self.sentinel_agents.health(), ensure_ascii=True)
+            self._js(
+                "if(window.ingestSentinelHealth)"
+                "window.ingestSentinelHealth(" + health_payload + ");"
+            )
 
     def _tick_top_ips(self):
         """Refresh top-attackers panel in dashboard every 5 seconds."""
