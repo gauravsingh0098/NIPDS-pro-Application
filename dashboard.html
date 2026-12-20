@@ -3142,53 +3142,7 @@ window.ingestGeoData = function(data) {
   }
 };
 
-// ── Fallback demo data — shown until the backend starts sending real geo data ─
-window._geoDemoShown = false;
-function _injectGeoDemoData() {
-  window._geoDemoShown = true;
-  var demoData = {
-    ip_table: [
-      {ip:'8.8.8.8',       country:'US', country_name:'United States', city:'Mountain View', isp:'Google LLC',         asn:15169, asn_org:'Google LLC',      latitude:37.4,   longitude:-122.1, country_risk:20, is_tor:false, is_vpn:false, cloud_provider:'GCP',   is_private:false, is_loopback:false, is_multicast:false, packet_count:142, attack_count:0,  threat_score:0,    threat_status:'CLEAN',     is_blocked:false, first_seen:'', last_seen:''},
-      {ip:'1.1.1.1',       country:'AU', country_name:'Australia',     city:'Sydney',        isp:'Cloudflare Inc',    asn:13335, asn_org:'Cloudflare Inc',   latitude:-33.9,  longitude:151.2,  country_risk:15, is_tor:false, is_vpn:false, cloud_provider:'Cloudflare', is_private:false, is_loopback:false, is_multicast:false, packet_count:87,  attack_count:0,  threat_score:0,    threat_status:'CLEAN',     is_blocked:false, first_seen:'', last_seen:''},
-      {ip:'185.220.101.1', country:'RU', country_name:'Russia',        city:'Moscow',        isp:'Selectel Ltd',      asn:49505, asn_org:'Selectel Ltd',     latitude:55.75,  longitude:37.62,  country_risk:80, is_tor:true,  is_vpn:false, cloud_provider:'',         is_private:false, is_loopback:false, is_multicast:false, packet_count:312, attack_count:15, threat_score:72.5, threat_status:'MALICIOUS', is_blocked:false, first_seen:'', last_seen:''},
-      {ip:'45.33.32.156',  country:'US', country_name:'United States', city:'Fremont',       isp:'Linode LLC',        asn:63949, asn_org:'Linode LLC',       latitude:37.5,   longitude:-121.9, country_risk:20, is_tor:false, is_vpn:false, cloud_provider:'Linode',   is_private:false, is_loopback:false, is_multicast:false, packet_count:55,  attack_count:3,  threat_score:18.0, threat_status:'SUSPICIOUS',is_blocked:false, first_seen:'', last_seen:''},
-      {ip:'192.168.1.50',  country:'LOCAL', country_name:'Local/Private Network', city:'', isp:'Internal', asn:0, asn_org:'', latitude:0, longitude:0, country_risk:0, is_tor:false, is_vpn:false, cloud_provider:'', is_private:true, is_loopback:false, is_multicast:false, packet_count:1024, attack_count:0, threat_score:0, threat_status:'CLEAN', is_blocked:false, first_seen:'', last_seen:''},
-      {ip:'52.86.1.100',   country:'US', country_name:'United States', city:'Ashburn',       isp:'Amazon.com Inc',    asn:14618, asn_org:'Amazon.com Inc',   latitude:39.0,   longitude:-77.5,  country_risk:20, is_tor:false, is_vpn:false, cloud_provider:'AWS',      is_private:false, is_loopback:false, is_multicast:false, packet_count:203, attack_count:1,  threat_score:5.0,  threat_status:'CLEAN',     is_blocked:false, first_seen:'', last_seen:''},
-      {ip:'185.100.87.10', country:'IR', country_name:'Iran',          city:'Tehran',        isp:'Shatel Group',      asn:25124, asn_org:'Shatel Group',     latitude:35.7,   longitude:51.4,   country_risk:85, is_tor:false, is_vpn:true,  cloud_provider:'',         is_private:false, is_loopback:false, is_multicast:false, packet_count:88,  attack_count:22, threat_score:89.0, threat_status:'BLOCKED',   is_blocked:true,  first_seen:'', last_seen:''},
-    ],
-    country_map: [
-      {country:'RU', country_name:'Russia',        country_risk:80, ip_count:1, total_packets:312, total_attacks:15, avg_score:72.5, tor_count:1, vpn_count:0},
-      {country:'IR', country_name:'Iran',          country_risk:85, ip_count:1, total_packets:88,  total_attacks:22, avg_score:89.0, tor_count:0, vpn_count:1},
-      {country:'US', country_name:'United States', country_risk:20, ip_count:3, total_packets:400, total_attacks:1,  avg_score:8.3,  tor_count:0, vpn_count:0},
-      {country:'AU', country_name:'Australia',     country_risk:15, ip_count:1, total_packets:87,  total_attacks:0,  avg_score:0,    tor_count:0, vpn_count:0},
-    ],
-    cloud_summary: [
-      {cloud_provider:'GCP',        ip_count:1, total_packets:142, total_attacks:0},
-      {cloud_provider:'AWS',        ip_count:1, total_packets:203, total_attacks:1},
-      {cloud_provider:'Cloudflare', ip_count:1, total_packets:87,  total_attacks:0},
-      {cloud_provider:'Linode',     ip_count:1, total_packets:55,  total_attacks:3},
-    ],
-    top_attackers: [
-      {ip:'185.100.87.10', country:'IR', attack_count:22, threat_score:89.0, threat_status:'BLOCKED'},
-      {ip:'185.220.101.1', country:'RU', attack_count:15, threat_score:72.5, threat_status:'MALICIOUS'},
-    ],
-    tor_ips: [
-      {ip:'185.220.101.1', country:'RU', attack_count:15, threat_score:72.5},
-    ],
-    blocked_geo: [
-      {ip:'185.100.87.10', country:'IR', is_blocked:true, threat_status:'BLOCKED'},
-    ],
-  };
-  // Stamp last_seen for demo rows
-  var now = new Date().toLocaleTimeString();
-  demoData.ip_table.forEach(function(r){ r.last_seen = now; r.first_seen = now; });
-
-  window.ingestGeoData(demoData);
-}
-
-// ── Expose internals on window so cross-script references work ─────────────────
-// (showTab is defined in an EARLIER <script> block and references these via window.)
-window._injectGeoDemoData = _injectGeoDemoData;
+// Geo demo telemetry intentionally removed: only Python backend observations are rendered.
 
 // ── Alert → Geo bridge ────────────────────────────────────────────────────────
 // Called by window.ingestAlert (main dashboard script) every time a packet/alert
