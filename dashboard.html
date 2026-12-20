@@ -3091,16 +3091,7 @@ window.ingestGeoData = function(data) {
     _geoAllRows = incomingRows.concat(stubsNotYetResolved);
     window._geoAllRows = _geoAllRows;  // keep window ref in sync for cross-script access
 
-    // If backend returned empty arrays, inject fallback demo data so the
-    // dashboard renders something meaningful instead of a blank tab.
-    if (_geoAllRows.length === 0 && !window._geoDemoShown) {
-      console.log('[GeoIntel] No live data yet — rendering demo geo data');
-      _injectGeoDemoData();
-      return;
-    }
-    if (_geoAllRows.length > 0) {
-      window._geoDemoShown = false; // real data arrived, clear demo flag
-    }
+    // Empty state is preserved until genuine GeoIP observations arrive.
 
     // Build timeline from attack counts (rolling hour slots)
     _geoAllRows.forEach(function(r) {
@@ -3134,8 +3125,6 @@ window.ingestGeoData = function(data) {
     // Hide map empty-state overlay whenever we have real rows
     var mapEmpty = document.getElementById('geoMapEmpty');
     if (mapEmpty && _geoAllRows.length > 0) mapEmpty.style.display = 'none';
-    // Also hide it if demo data was injected (demo counts as "data present")
-    if (mapEmpty && window._geoDemoShown) mapEmpty.style.display = 'none';
     console.log('[GeoIntel] Dashboard render complete');
   } catch(err) {
     console.error('[GeoIntel] ingestGeoData error:', err.message, err.stack);
@@ -3214,9 +3203,6 @@ window._geoStubFromAlert = function(alert) {
   _geoAllRows.unshift(stub);
   if (_geoAllRows.length > 500) _geoAllRows.length = 500;
   window._geoAllRows = _geoAllRows;
-
-  // Suppress demo data now that real IPs are arriving
-  window._geoDemoShown = false;
 
   // Hide map empty overlay
   var mapEmpty = document.getElementById('geoMapEmpty');
