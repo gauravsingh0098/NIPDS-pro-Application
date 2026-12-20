@@ -1,0 +1,24 @@
+name: Sentinel AI tests
+
+on:
+  push:
+    branches:
+      - sentinel-ai-upgrade
+  pull_request:
+    branches:
+      - sentinel-ai-upgrade
+
+jobs:
+  sentinel-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Sentinel modules
+        run: python -m py_compile sentinel_agents.py sentinel_settings.py
+      - name: Run Sentinel unit tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
