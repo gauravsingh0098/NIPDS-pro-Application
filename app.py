@@ -1451,8 +1451,8 @@ class IPDSWindow(QMainWindow):
     def _stop(self):
         if self.worker:
             self.worker.stop()
-            if not self.worker.wait(3000):
-                log.warning("Capture thread did not stop within 3s")
+            if not self.worker.wait(5000):
+                log.warning("Capture thread did not stop within 5s")
         self.btn_start.setEnabled(True)
         self.btn_stop.setEnabled(False)
         self.lbl_status.setText("STOPPED")
@@ -1460,7 +1460,9 @@ class IPDSWindow(QMainWindow):
             "color:#7d8590;font-family:'Courier New';font-size:11px;"
             "padding:3px 10px;background:rgba(125,133,144,0.06);"
             "border:1px solid rgba(125,133,144,0.2);border-radius:4px;")
-        log.info("Capture stopped")
+        stopped = not self.worker or not self.worker.isRunning()
+        log.info("Capture stopped" if stopped else "Capture stop pending")
+        return stopped
 
     # ── Packet → live feed ────────────────────────────────────────────────────
     def _on_packet(self, p: dict):
@@ -2343,9 +2345,17 @@ class IPDSWindow(QMainWindow):
                       exc_info=True)
 
     def closeEvent(self, event):
+        # Prevent an in-flight local model request from calling back into Qt
+        # after the window begins destruction.
+        self.sentinel_agents.disable_callbacks()
         self.sentinel_agents.stop()
-        self._stop()
-        self.db.close()
+        capture_stopped = self._stop()
+        if capture_stopped:
+            self.db.close()
+        else:
+            # Do not close a connection still potentially used by a live
+            # capture thread. SQLite will recover its WAL on next startup.
+            log.error("[Shutdown] Capture thread is still active; deferring DB close.")
         self.tray.hide()
         eve_log.close()
         # ── Geo Intelligence cleanup ──────────────────────────────────────────
