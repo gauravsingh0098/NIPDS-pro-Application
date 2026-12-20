@@ -23,7 +23,7 @@ class SentinelBehaviorAnalyzer:
         burst_packets: int = 1000,
         burst_window_seconds: float = 10.0,
         alert_cooldown_seconds: float = 60.0,
-        max_sources: int = 2048,
+        max_sources: int = 512,
         clock: Callable[[], float] = time.monotonic,
     ):
         self.port_scan_unique_ports = max(5, int(port_scan_unique_ports))
@@ -48,7 +48,7 @@ class SentinelBehaviorAnalyzer:
     def _source_state(self, source):
         state = self._sources.pop(source, None)
         if state is None:
-            state = {"events": deque(maxlen=4096), "cooldowns": {}}
+            state = {"events": deque(maxlen=1200), "cooldowns": {}}
         self._sources[source] = state
         while len(self._sources) > self.max_sources:
             self._sources.popitem(last=False)
@@ -132,6 +132,7 @@ class SentinelBehaviorAnalyzer:
         return {
             "tracked_sources": len(self._sources),
             "source_capacity": self.max_sources,
+            "events_per_source_capacity": 1200,
             "port_scan_unique_ports": self.port_scan_unique_ports,
             "burst_packets": self.burst_packets,
         }
