@@ -4287,6 +4287,8 @@ function _geoGlobeColor(row) {
 
 function _geoGlobeValidRows() {
   return (_geoAllRows || []).filter(function(row) {
+    if (row.latitude === null || row.latitude === undefined || row.latitude === '' ||
+        row.longitude === null || row.longitude === undefined || row.longitude === '') return false;
     var lat = Number(row.latitude), lng = Number(row.longitude);
     return Number.isFinite(lat) && Number.isFinite(lng) &&
       Math.abs(lat) <= 90 && Math.abs(lng) <= 180 &&
