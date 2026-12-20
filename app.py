@@ -526,6 +526,7 @@ class Database:
         self._packet_buffer_limit = 10000
         self._packet_batch_size = 200
         self._packet_buffer_dropped = 0
+        self._closed = False
         with self._lock:
             self.conn.executescript("""
                 CREATE TABLE IF NOT EXISTS alerts(
@@ -571,6 +572,8 @@ class Database:
             str(p.get("payload", ""))[:300], p.get("sid", ""), p.get("sev", ""),
         )
         with self._lock:
+            if self._closed:
+                return
             if len(self._packet_buffer) >= self._packet_buffer_limit:
                 self._packet_buffer.pop(0)
                 self._packet_buffer_dropped += 1
@@ -596,10 +599,15 @@ class Database:
     def flush_packets(self):
         """Commit buffered packet rows in one transaction."""
         with self._lock:
+            if self._closed:
+                return 0
             try:
                 return self._flush_packets_locked()
             except sqlite3.Error:
-                self.conn.rollback()
+                try:
+                    self.conn.rollback()
+                except sqlite3.Error:
+                    pass
                 log.exception("[Database] Packet batch flush failed; rows retained for retry.")
                 return 0
 
@@ -613,12 +621,18 @@ class Database:
 
     def close(self):
         with self._lock:
+            if self._closed:
+                return
             try:
                 self._flush_packets_locked()
             except sqlite3.Error:
-                self.conn.rollback()
+                try:
+                    self.conn.rollback()
+                except sqlite3.Error:
+                    pass
                 log.exception("[Database] Final packet flush failed during shutdown.")
             self.conn.close()
+            self._closed = True
 
     def save_alert(self, p: dict, a: dict):
         http_path    = a.get("http", {}).get("path", "") if a.get("http") else ""
