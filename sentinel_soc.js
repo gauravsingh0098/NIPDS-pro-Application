@@ -169,6 +169,90 @@
       #geoMapWrap{height:360px}
       .nav-right{width:100%}
     }
+
+    /* Sentinel Overview v2 — compact glass SOC workspace */
+    #sentinel-command-center{max-width:none;margin:0;padding:18px 22px 26px 92px}
+    #hero-section,#tab-overview>.section-title,#tab-overview>.main{display:none!important}
+    nav{position:fixed!important;z-index:500;left:0;top:0;bottom:0;width:76px;height:100vh;min-height:0;
+      padding:14px 8px!important;display:flex!important;flex-direction:column;justify-content:flex-start!important;
+      gap:18px!important;border-right:1px solid rgba(25,192,186,.2)!important;border-bottom:0!important}
+    .nav-logo{font-size:0!important;justify-content:center;width:100%;height:36px}
+    .nav-logo:after{content:"";width:27px;height:27px;border-radius:8px;background:
+      linear-gradient(90deg,#19c0ba 0 30%,transparent 30% 36%,#19c0ba 36% 66%,transparent 66% 72%,#19c0ba 72%),
+      linear-gradient(#19c0ba 0 30%,transparent 30% 36%,#19c0ba 36% 66%,transparent 66% 72%,#19c0ba 72%);
+      filter:drop-shadow(0 0 10px rgba(25,192,186,.35))}
+    .nav-links{width:100%;display:flex!important;flex-direction:column;gap:8px!important;overflow:visible!important}
+    .nav-links a{width:54px;height:48px;min-height:48px;padding:4px!important;font-size:0!important;flex-direction:column;
+      border-radius:13px!important;border:1px solid transparent!important}
+    .nav-links a:before{font-size:18px;line-height:1}
+    .nav-links a:nth-child(1):before{content:"▦"}.nav-links a:nth-child(2):before{content:"⚑"}
+    .nav-links a:nth-child(3):before{content:"⛨"}.nav-links a:nth-child(4):before{content:"⌘"}
+    .nav-links a:nth-child(5):before{content:"◉"}.nav-links a:nth-child(6):before{content:"⌁"}
+    .nav-links a:nth-child(7):before{content:"◎"}
+    .nav-links a.active{background:rgba(25,192,186,.13)!important;border-color:rgba(25,192,186,.35)!important;color:#62e8df!important}
+    .nav-right{margin-top:auto;display:flex!important;flex-direction:column;align-items:center!important;width:100%;gap:8px!important}
+    .nav-right .nav-status{font-size:0;padding:7px;border-radius:50%;width:30px;height:30px;justify-content:center}
+    .nav-right .nav-status #status-dot{width:8px!important;height:8px!important}
+    .nav-right .nav-btn{width:54px;padding:7px 2px;font-size:9px!important;white-space:normal}
+    .nav-right .sentinel-tools{display:flex;flex-direction:column;width:100%;align-items:center}
+    .nav-right .sentinel-btn{width:54px;padding:7px 2px;font-size:9px}
+    .soc-head{align-items:center;margin:0 0 14px}
+    .soc-title{font-size:25px;letter-spacing:-.8px}
+    .soc-head-actions{align-items:center}
+    .soc-filterbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .soc-filter{border:1px solid rgba(112,164,169,.18);background:rgba(12,29,34,.76);color:#a8c2c1;
+      padding:8px 10px;border-radius:10px;font:10px 'Space Mono',monospace}
+    .soc-overview-grid{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:12px}
+    .soc-hero-panel,.soc-side-panel,.soc-bottom-panel{border:1px solid rgba(112,164,169,.17);border-radius:16px;
+      background:linear-gradient(145deg,rgba(14,34,40,.88),rgba(5,15,19,.94));
+      box-shadow:0 14px 38px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.04);min-width:0;overflow:hidden}
+    .soc-hero-panel{min-height:400px;position:relative}
+    .soc-hero-top{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 0;position:relative;z-index:2}
+    .soc-panel-caption{font:700 10px 'Space Mono',monospace;letter-spacing:1.3px;color:#9bb8b8;text-transform:uppercase}
+    .soc-live-label{font:9px 'Space Mono',monospace;color:#19c0ba}
+    .soc-globe-stage{height:320px;position:relative;display:grid;place-items:center;overflow:hidden}
+    #soc-globe-canvas{width:min(100%,680px);height:100%;display:block}
+    .soc-globe-overlay{position:absolute;left:18px;top:20px;max-width:190px;padding:12px;border:1px solid rgba(112,164,169,.16);
+      border-radius:12px;background:rgba(5,18,22,.72);backdrop-filter:blur(14px)}
+    .soc-globe-overlay b{display:block;font:700 10px 'Space Mono',monospace;color:#c9e5e3;margin-bottom:7px}
+    .soc-globe-overlay span{font:10px 'Space Mono',monospace;color:#19c0ba}
+    .soc-globe-hint{position:absolute;right:16px;bottom:14px;color:#668081;font:9px 'Space Mono',monospace}
+    .soc-ai-bar{display:flex;gap:10px;align-items:center;margin:0 16px 15px;padding:10px 12px;border-radius:12px;
+      border:1px solid rgba(25,192,186,.22);background:rgba(25,192,186,.055)}
+    .soc-ai-bar .soc-orb{width:26px;height:26px;flex:0 0 26px}
+    .soc-ai-bar .soc-orb:before,.soc-ai-bar .soc-orb:after{display:none}
+    .soc-ai-bar-copy{min-width:0;flex:1}.soc-ai-bar-copy b{display:block;font-size:11px;color:#dff7f5}
+    .soc-ai-bar-copy span{font-size:9px;color:#91a7a8}
+    .soc-ai-open{border:1px solid rgba(25,192,186,.3);background:rgba(25,192,186,.12);color:#7cece5;
+      border-radius:9px;padding:8px 11px;font:600 10px 'Outfit',sans-serif;cursor:pointer}
+    .soc-side-stack{display:grid;grid-template-rows:1fr 1fr;gap:12px}
+    .soc-side-panel{padding:14px}
+    .soc-side-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .soc-side-title{font:700 10px 'Space Mono',monospace;letter-spacing:1px;color:#b8d0ce;text-transform:uppercase}
+    .soc-side-value{font:700 25px 'Space Mono',monospace;color:#efffff;margin:6px 0}
+    .soc-side-sub{font-size:10px;color:#789494}
+    .soc-risk-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+    .soc-risk-cell{padding:9px;border-radius:10px;background:rgba(255,255,255,.025);border:1px solid rgba(112,164,169,.12)}
+    .soc-risk-cell b{display:block;font:700 17px 'Space Mono',monospace;color:#edf7f6}
+    .soc-risk-cell span{font-size:9px;color:#91a7a8}
+    .soc-bottom-grid{display:grid;grid-template-columns:1.15fr 1fr 1fr 1fr;gap:12px;margin-top:12px}
+    .soc-kpi{padding:14px 15px;min-height:104px}
+    .soc-kpi-label{font:600 9px 'Space Mono',monospace;letter-spacing:1px;color:#91a7a8;text-transform:uppercase}
+    .soc-kpi-value{font:700 25px 'Space Mono',monospace;color:#f0ffff;margin-top:12px}
+    .soc-kpi-foot{font-size:9px;color:#789494;margin-top:4px}
+    .soc-lower-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;margin-top:12px}
+    .soc-chart-area{height:100px;display:flex;align-items:flex-end;gap:5px;padding:10px 2px 0}
+    .soc-chart-bar{flex:1;min-width:3px;border-radius:4px 4px 0 0;background:linear-gradient(180deg,#19c0ba,rgba(25,192,186,.16));min-height:2px}
+    .soc-chart-empty{width:100%;align-self:center;text-align:center;color:#789494;font-size:10px}
+    .soc-log-compact{max-height:165px;min-height:120px}
+    .soc-hidden-legacy{display:none!important}
+    @media(max-width:1100px){#sentinel-command-center{padding-right:14px}.soc-overview-grid{grid-template-columns:1fr}
+      .soc-side-stack{grid-template-columns:1fr 1fr;grid-template-rows:auto}.soc-bottom-grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:650px){#sentinel-command-center{padding:12px 10px 20px 84px}.soc-head{align-items:flex-start;flex-direction:column}
+      .soc-side-stack,.soc-lower-grid{grid-template-columns:1fr}.soc-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .soc-globe-stage{height:250px}.soc-globe-overlay{left:8px;top:8px;max-width:145px}.soc-globe-overlay span{font-size:8px}
+      nav{width:68px;padding:10px 6px!important}.nav-links a{width:52px}.nav-right .nav-btn,.nav-right .sentinel-btn{width:50px}}
+    @media(prefers-reduced-motion:reduce){#soc-globe-canvas{animation:none}}
     @media(prefers-reduced-motion:reduce){
       button,.nav-links a,.geo-map-btn,.soc-action{transition:none!important}
       button:active,.nav-links a:active,.geo-map-btn:active,.soc-action:active{transform:none}
@@ -184,53 +268,87 @@
   shell.className = "soc-shell";
   shell.innerHTML = `
     <div class="soc-head">
-      <div><div class="soc-kicker">Security operations · Live telemetry</div>
-        <div class="soc-title">Sentinel Command Center</div>
-        <div class="soc-subtitle">Real-time network defence, AI investigations and geographic intelligence.</div>
+      <div><div class="soc-kicker">GLOBAL SOC · REAL-TIME TELEMETRY</div>
+        <div class="soc-title">Security Operations Center</div>
+        <div class="soc-subtitle">Threat intelligence and incident monitoring · live IPDS data</div>
       </div>
-      <div class="soc-head-actions">
-        <button class="soc-action" id="soc-open-geo" type="button">◎ Global threat map</button>
-        <button class="soc-action" id="soc-open-alerts" type="button">↗ Incident queue</button>
+      <div class="soc-filterbar">
+        <span class="soc-filter">TEAM · GLOBAL SOC</span><span class="soc-filter">REGION · ALL OBSERVED</span>
+        <span class="soc-filter">SOURCE · LIVE CAPTURE</span>
+        <button class="soc-action" id="soc-open-alerts" type="button">Incident queue ↗</button>
       </div>
     </div>
-    <div class="soc-stats">
-      <div class="soc-stat"><div class="soc-stat-label">Total detections</div><div class="soc-stat-value" id="soc-total-alerts">0</div><div class="soc-stat-foot">Live IPDS alerts</div></div>
-      <div class="soc-stat"><div class="soc-stat-label">High / critical</div><div class="soc-stat-value" id="soc-high-alerts">0</div><div class="soc-stat-foot">Priority incidents</div></div>
-      <div class="soc-stat"><div class="soc-stat-label">Contained IPs</div><div class="soc-stat-value" id="soc-blocked-ips">0</div><div class="soc-stat-foot">Existing IPS engine</div></div>
-      <div class="soc-stat"><div class="soc-stat-label">System uptime</div><div class="soc-stat-value" id="soc-uptime">00:00:00</div><div class="soc-stat-foot">Capture service runtime</div></div>
-    </div>
-    <div class="soc-content">
-      <section class="soc-panel">
-        <div class="soc-panel-head"><div class="soc-panel-title">Sentinel AI Core</div><div class="soc-panel-meta" id="soc-ai-badge">LOCAL · STANDBY</div></div>
-        <div class="soc-ai-body">
-          <div class="soc-orb-wrap"><div class="soc-orb" id="soc-ai-orb" data-state="idle"></div></div>
-          <div class="soc-ai-copy"><div class="soc-ai-state" id="soc-ai-state">AI standing by</div>
-            <div class="soc-ai-desc" id="soc-ai-desc">Waiting for a real IPDS alert or investigation event.</div>
-            <div class="soc-ai-model" id="soc-ai-model">OLLAMA · qwen2.5:3b</div>
-          </div>
+    <div class="soc-overview-grid">
+      <section class="soc-hero-panel">
+        <div class="soc-hero-top"><div class="soc-panel-caption">Global threat surface</div><div class="soc-live-label">● LIVE · GEO DATA WHEN AVAILABLE</div></div>
+        <div class="soc-globe-stage">
+          <canvas id="soc-globe-canvas" aria-label="Animated wireframe globe visualization"></canvas>
+          <div class="soc-globe-overlay"><b>THREAT ACTIVITY</b><span id="soc-map-count">0 GEO EVENTS</span><div class="soc-side-sub" id="soc-map-state">Waiting for GeoIP observations</div></div>
+          <div class="soc-globe-hint">OPEN GEO INTELLIGENCE FOR FULL INTERACTIVE 3D EARTH ↗</div>
         </div>
-        <div class="soc-agent-list" id="soc-agent-list">
-          <div class="soc-agent" data-agent="Alert Triage Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Alert Triage</span><span class="soc-agent-status">Standby</span></div>
-          <div class="soc-agent" data-agent="Log Analysis Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Log Analysis</span><span class="soc-agent-status">Standby</span></div>
-          <div class="soc-agent" data-agent="Threat Intelligence Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Threat Intelligence</span><span class="soc-agent-status">Standby</span></div>
-          <div class="soc-agent" data-agent="Incident Correlation Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Incident Correlation</span><span class="soc-agent-status">Standby</span></div>
-          <div class="soc-agent" data-agent="Response Recommendation Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Response Recommendation</span><span class="soc-agent-status">Standby</span></div>
-        </div>
-        <div class="soc-geo-strip">
-          <div class="soc-geo-chip">Countries <b id="soc-geo-countries">—</b></div>
-          <div class="soc-geo-chip">TOR / VPN <b id="soc-geo-tor">—</b></div>
-          <div class="soc-geo-chip">GeoIntel <b id="soc-geo-status">OPEN MAP</b></div>
+        <div class="soc-ai-bar">
+          <div class="soc-orb" id="soc-ai-orb" data-state="idle"></div>
+          <div class="soc-ai-bar-copy"><b id="soc-ai-state">AI standing by</b><span id="soc-ai-desc">Waiting for a real IPDS alert or investigation event.</span>
+            <div class="soc-ai-model" id="soc-ai-model">OLLAMA · qwen2.5:3b</div></div>
+          <button class="soc-ai-open" id="soc-ai-open-settings" type="button">AI CONTROL</button>
         </div>
       </section>
-      <section class="soc-panel soc-activity">
-        <div class="soc-panel-head"><div class="soc-panel-title">Live investigation stream</div><div class="soc-panel-meta" id="soc-log-count">WAITING FOR EVENTS</div></div>
-        <div class="soc-log" id="soc-live-log"><div class="soc-log-empty">No live events yet. Start packet capture to populate the SOC stream.</div></div>
+      <div class="soc-side-stack">
+        <section class="soc-side-panel">
+          <div class="soc-side-head"><div class="soc-side-title">Global threat radar</div><span class="soc-live-label">OBSERVED</span></div>
+          <div class="soc-side-value" id="soc-radar-count">—</div><div class="soc-side-sub">Unique source IPs with available geo records</div>
+          <div class="soc-risk-grid">
+            <div class="soc-risk-cell"><b id="soc-risk-high">0</b><span>High / Critical</span></div>
+            <div class="soc-risk-cell"><b id="soc-risk-medium">0</b><span>Medium</span></div>
+            <div class="soc-risk-cell"><b id="soc-risk-low">0</b><span>Low / Info</span></div>
+            <div class="soc-risk-cell"><b id="soc-risk-blocked">0</b><span>Blocked IPs</span></div>
+          </div>
+        </section>
+        <section class="soc-side-panel">
+          <div class="soc-side-head"><div class="soc-side-title">AI threat detection</div><span class="soc-live-label" id="soc-ai-badge">LOCAL · STANDBY</span></div>
+          <div class="soc-side-sub">Local model confidence is shown only after an investigation returns a value.</div>
+          <div class="soc-risk-grid">
+            <div class="soc-risk-cell"><b id="soc-confidence">—</b><span>Latest confidence</span></div>
+            <div class="soc-risk-cell"><b id="soc-investigations">0</b><span>UI investigations</span></div>
+          </div>
+          <div class="soc-agent-list" id="soc-agent-list">
+            <div class="soc-agent" data-agent="Alert Triage Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Alert Triage</span><span class="soc-agent-status">Standby</span></div>
+            <div class="soc-agent" data-agent="Log Analysis Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Log Analysis</span><span class="soc-agent-status">Standby</span></div>
+            <div class="soc-agent" data-agent="Threat Intelligence Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Threat Intel</span><span class="soc-agent-status">Standby</span></div>
+            <div class="soc-agent" data-agent="Incident Correlation Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Correlation</span><span class="soc-agent-status">Standby</span></div>
+            <div class="soc-agent" data-agent="Response Recommendation Agent" data-status="idle"><span class="soc-agent-dot"></span><span class="soc-agent-name">Response Advice</span><span class="soc-agent-status">Standby</span></div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div class="soc-bottom-grid">
+      <div class="soc-bottom-panel soc-kpi"><div class="soc-kpi-label">Total detections</div><div class="soc-kpi-value" id="soc-total-alerts">0</div><div class="soc-kpi-foot">Live IPDS alerts</div></div>
+      <div class="soc-bottom-panel soc-kpi"><div class="soc-kpi-label">High / critical</div><div class="soc-kpi-value" id="soc-high-alerts">0</div><div class="soc-kpi-foot">Priority alerts observed</div></div>
+      <div class="soc-bottom-panel soc-kpi"><div class="soc-kpi-label">Contained IPs</div><div class="soc-kpi-value" id="soc-blocked-ips">0</div><div class="soc-kpi-foot">Firewall state from backend</div></div>
+      <div class="soc-bottom-panel soc-kpi"><div class="soc-kpi-label">Capture uptime</div><div class="soc-kpi-value" id="soc-uptime">00:00:00</div><div class="soc-kpi-foot">Monitoring service runtime</div></div>
+    </div>
+    <div class="soc-lower-grid">
+      <section class="soc-bottom-panel soc-kpi">
+        <div class="soc-side-head"><div class="soc-side-title">Live alert activity</div><span class="soc-live-label" id="soc-log-count">WAITING FOR EVENTS</span></div>
+        <div class="soc-chart-area" id="soc-activity-chart"><div class="soc-chart-empty">No alert history received yet</div></div>
+        <div class="soc-side-sub">Bars represent alert and investigation events received by this interface; no sample activity is generated.</div>
+      </section>
+      <section class="soc-bottom-panel soc-kpi">
+        <div class="soc-side-head"><div class="soc-side-title">Live investigation stream</div><button class="soc-action" id="soc-open-geo" type="button">Geo Intel ↗</button></div>
+        <div class="soc-log soc-log-compact" id="soc-live-log"><div class="soc-log-empty">No live events yet. Start packet capture to populate the SOC stream.</div></div>
       </section>
     </div>
   `;
   const overview = document.getElementById("tab-overview");
   const hero = document.getElementById("hero-section");
-  if (overview) overview.insertBefore(shell, hero || overview.firstChild);
+  if (overview) {
+    overview.insertBefore(shell, hero || overview.firstChild);
+    if (hero) hero.classList.add("soc-hidden-legacy");
+    const legacyTitle = overview.querySelector(":scope > .section-title");
+    const legacyMain = overview.querySelector(":scope > .main");
+    if (legacyTitle) legacyTitle.classList.add("soc-hidden-legacy");
+    if (legacyMain) legacyMain.classList.add("soc-hidden-legacy");
+  }
 
   const $ = id => document.getElementById(id);
   const eventCount = 0;
@@ -250,12 +368,22 @@
   function refreshMetrics() {
     mirror("s-total-alerts","soc-total-alerts","0");
     mirror("m-high","soc-high-alerts","0");
+    mirror("m-medium","soc-risk-medium","0");
+    mirror("m-low","soc-risk-low","0");
+    mirror("m-blocked","soc-risk-blocked","0");
     mirror("s-blocked-count","soc-blocked-ips","0");
     mirror("s-uptime","soc-uptime","00:00:00");
     mirror("geo-countries","soc-geo-countries","—");
     mirror("geo-tor-count","soc-geo-tor","—");
     const geoValue = $("geo-countries") ? Number($("geo-countries").textContent) : 0;
     if ($("soc-geo-status")) $("soc-geo-status").textContent = geoValue > 0 ? "ACTIVE" : "NO DATA";
+    const geoRows = Array.isArray(window._geoAllRows) ? window._geoAllRows : [];
+    const geoSources = new Set(geoRows.map(row => row && (row.src_ip || row.ip || row.source_ip)).filter(Boolean));
+    if ($("soc-radar-count")) $("soc-radar-count").textContent = geoSources.size ? String(geoSources.size) : "—";
+    if ($("soc-map-count")) $("soc-map-count").textContent = geoRows.length + " GEO EVENTS";
+    if ($("soc-map-state")) $("soc-map-state").textContent = geoRows.length ? "GeoIP observations received" : "Waiting for GeoIP observations";
+    if ($("soc-investigations")) $("soc-investigations").textContent = String(logs.filter(item => item.classList.contains("soc-log-item")).length ? logs.filter(item => item.textContent.includes("Investigation")).length : 0);
+    drawGlobe();
   }
   function setAIState(state, title, description) {
     currentState = state;
@@ -295,6 +423,7 @@
     logs.unshift(item);
     while (host.children.length > 40) host.removeChild(host.lastChild);
     if ($("soc-log-count")) $("soc-log-count").textContent = logs.length + " EVENTS";
+    renderActivityChart();
   }
   function onProgress(event) {
     if (!event || typeof event !== "object") return;
@@ -332,11 +461,16 @@
       aiEnabled ? "Local analysis is enabled; waiting for a matching IPDS alert." : "Enable Sentinel AI in settings to investigate alerts.");
     else if ($("soc-ai-badge")) $("soc-ai-badge").textContent = aiEnabled ? "LOCAL · ENABLED" : "LOCAL · STANDBY";
   };
+  let latestConfidence = null;
   const oldInvestigation = window.ingestSentinelInvestigation;
   window.ingestSentinelInvestigation = function(result) {
     if (typeof oldInvestigation === "function") oldInvestigation(result);
     if (!result) return;
     const failed = result.status !== "completed";
+    if (!failed && Number.isFinite(Number(result.confidence))) {
+      latestConfidence = Math.max(0,Math.min(100,Number(result.confidence)));
+      if ($("soc-confidence")) $("soc-confidence").textContent = latestConfidence + "%";
+    }
     setAIState(failed ? "failed" : "completed",
       failed ? "Investigation unavailable" : "Investigation complete",
       String(result.agents?.triage?.summary || result.error || "Investigation result received."));
@@ -359,6 +493,11 @@
     };
   }
 
+  $("soc-ai-open-settings")?.addEventListener("click", () => {
+    const button = $("sentinel-settings-btn");
+    if (button) button.click();
+    else toast("Sentinel AI settings are not available yet","warn");
+  });
   $("soc-open-geo")?.addEventListener("click", () => {
     if (typeof window.showTab === "function") window.showTab("geo");
   });
@@ -371,6 +510,67 @@
     const node = $(id);
     if (node) observer.observe(node,{childList:true,characterData:true,subtree:true});
   });
-  window.sentinelSoc = {addLog,onProgress,refreshMetrics};
+  function renderActivityChart() {
+    const host = $("soc-activity-chart");
+    if (!host) return;
+    const now = Date.now(), buckets = new Array(12).fill(0);
+    logs.forEach(item => {
+      const raw = item.querySelector(".soc-log-time")?.textContent || "";
+      const parsed = new Date();
+      const parts = raw.split(":").map(Number);
+      if (parts.length === 3 && parts.every(Number.isFinite)) parsed.setHours(parts[0],parts[1],parts[2],0);
+      else return;
+      const age = Math.max(0,Math.floor((now-parsed.getTime())/60000));
+      if (age < 12) buckets[11-age] += 1;
+    });
+    const max = Math.max(1,...buckets);
+    if (!logs.length) { host.innerHTML = '<div class="soc-chart-empty">No alert history received yet</div>'; return; }
+    host.innerHTML = buckets.map((value,index) =>
+      '<div class="soc-chart-bar" title="'+value+' events" style="height:'+Math.max(3,(value/max)*88)+'%"></div>'
+    ).join("");
+  }
+  let globeAngle = 0;
+  function drawGlobe() {
+    const canvas = $("soc-globe-canvas");
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1,2);
+    const width = Math.round(rect.width*dpr), height = Math.round(rect.height*dpr);
+    if (canvas.width !== width || canvas.height !== height) { canvas.width=width; canvas.height=height; }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,rect.width,rect.height);
+    const cx=rect.width/2, cy=rect.height/2, radius=Math.min(rect.height*.43,rect.width*.31);
+    const grad=ctx.createRadialGradient(cx-radius*.25,cy-radius*.35,radius*.08,cx,cy,radius*1.18);
+    grad.addColorStop(0,"rgba(25,192,186,.18)");grad.addColorStop(.72,"rgba(8,48,58,.12)");grad.addColorStop(1,"rgba(2,8,12,0)");
+    ctx.fillStyle=grad;ctx.beginPath();ctx.arc(cx,cy,radius*1.25,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="rgba(55,220,211,.55)";ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);ctx.stroke();
+    for(let lat=-60;lat<=60;lat+=20){
+      const y=cy-Math.sin(lat*Math.PI/180)*radius, rx=Math.cos(lat*Math.PI/180)*radius;
+      ctx.beginPath();ctx.ellipse(cx,y,rx,Math.max(2,radius*.12),0,0,Math.PI*2);
+      ctx.strokeStyle="rgba(71,206,203,.22)";ctx.lineWidth=.7;ctx.stroke();
+    }
+    for(let lon=0;lon<180;lon+=20){
+      ctx.beginPath();ctx.ellipse(cx,cy,Math.abs(Math.sin((lon+globeAngle)*Math.PI/180))*radius,radius,0,0,Math.PI*2);
+      ctx.strokeStyle="rgba(71,206,203,.18)";ctx.lineWidth=.7;ctx.stroke();
+    }
+    const rows=Array.isArray(window._geoAllRows)?window._geoAllRows:[];
+    rows.slice(-80).forEach(row=>{
+      const lat=Number(row.latitude ?? row.lat), lon=Number(row.longitude ?? row.lon);
+      if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+      const l=(lon+globeAngle)*Math.PI/180, p=lat*Math.PI/180;
+      const x=cx+radius*Math.cos(p)*Math.sin(l), y=cy-radius*Math.sin(p);
+      const front=Math.cos(l)>=-.08;
+      if(!front)return;
+      ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fillStyle="#ff718b";ctx.shadowColor="#ff718b";ctx.shadowBlur=10;ctx.fill();ctx.shadowBlur=0;
+    });
+    globeAngle=(globeAngle+.12)%360;
+  }
+  let globeFrame=0;
+  function animateGlobe(){drawGlobe();globeFrame=requestAnimationFrame(animateGlobe);}
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) animateGlobe(); else drawGlobe();
+  window.addEventListener("resize",drawGlobe);
+  window.sentinelSoc = {addLog,onProgress,refreshMetrics,drawGlobe,renderActivityChart};
   addLog("Sentinel UI online","Waiting for live Python telemetry; no sample events are generated.","info");
 })();
