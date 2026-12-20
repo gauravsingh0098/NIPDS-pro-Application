@@ -129,6 +129,10 @@ class SentinelAgentOrchestrator:
         self._jobs_dropped = 0
         self._jobs_completed = 0
         self._active_investigation = None
+        self._model_state_lock = threading.Lock()
+        self._model_status = "unknown"
+        self._model_last_success = None
+        self._model_last_error = ""
         self._submit_lock = threading.Lock()
         self._thread = threading.Thread(
             target=self._worker, name="SentinelOllamaWorker", daemon=True
@@ -140,9 +144,23 @@ class SentinelAgentOrchestrator:
         self._result_callback = None
         self._progress_callback = None
 
+    def _set_model_state(self, status: str, error: str = ""):
+        with self._model_state_lock:
+            self._model_status = status
+            self._model_last_error = _safe_text(error, 240)
+            if status == "available":
+                self._model_last_success = _utc_now()
+
     def health(self) -> dict:
-        """Return bounded worker telemetry for diagnostics and the UI."""
+        """Return bounded worker and local-model telemetry for diagnostics and the UI."""
+        with self._model_state_lock:
+            model_health = {
+                "model_status": self._model_status,
+                "model_last_success": self._model_last_success,
+                "model_last_error": self._model_last_error,
+            }
         return {
+            **model_health,
             "running": self._thread.is_alive() and not self._stop_event.is_set(),
             "queue_depth": self._jobs.qsize(),
             "queue_capacity": self._jobs.maxsize,
@@ -243,6 +261,7 @@ class SentinelAgentOrchestrator:
             "evidence_gaps (array). Keep the response concise."
         )
         raw = client.chat_json(system, json.dumps(data, ensure_ascii=True))
+        self._set_model_state("available")
         return _normalise_agent_result(raw)
 
     def _investigate(self, context: dict, policy: dict) -> dict:
@@ -362,6 +381,7 @@ class SentinelAgentOrchestrator:
                 ],
             }
         except Exception as exc:
+            self._set_model_state("unavailable", str(exc))
             log.warning("[Sentinel AI] Ollama investigation failed: %s", exc)
             self._emit_progress(context, "Ollama Runtime", "failed",
                                 "Model request failed; no AI response action was taken.")
