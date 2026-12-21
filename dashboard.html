@@ -778,6 +778,35 @@ button:disabled { opacity:.42; cursor:not-allowed; transform:none; }
 @media(prefers-reduced-motion:reduce) {
   button, .nav-btn, .ctrl-btn, .geo-map-btn, .nav-links a { transition:none !important; }
 }
+
+/* GeoIP is part of Overview; preserve all panels while reducing vertical footprint. */
+#geo-intelligence { margin-top:18px; }
+#geo-intelligence > .section-title { margin:0 0 12px; }
+#geo-intelligence > div[style*="max-width:1400px"] {
+  max-width:none !important; padding:0 1.1rem 1.5rem !important;
+}
+#geo-intelligence .geo-hero {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px; margin-bottom:12px;
+}
+#geo-intelligence .geo-stat-card { min-width:0; padding:12px 14px; }
+#geo-intelligence .card { margin-bottom:12px !important; padding:14px !important; }
+#geo-intelligence .geo-analytics-grid { gap:10px; }
+#geo-intelligence .geo-anl-card { min-width:0; padding:12px; }
+#geo-intelligence .geo-table td { padding:6px 8px; }
+#geo-intelligence div[style*="max-height:480px"] {
+  max-height:none !important; overflow-y:visible !important;
+}
+#geo-intelligence .geo-visual-layout { gap:12px; }
+#geo-intelligence #geoMapWrap { height:440px; }
+@media(max-width:900px) {
+  #geo-intelligence .geo-hero { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:700px) {
+  #geo-intelligence .geo-hero { grid-template-columns:1fr 1fr; }
+  #geo-intelligence #geoMapWrap { height:340px; }
+  #geo-intelligence > div[style*="max-width:1400px"] { padding:0 .5rem 1rem !important; }
+}
 </style>
 </head>
 <body>
@@ -826,7 +855,7 @@ button:disabled { opacity:.42; cursor:not-allowed; transform:none; }
     <a onclick="showTab('flow')">Traffic Flow</a>
     <a onclick="showTab('threat')">Threat Scores</a>
     <a onclick="showTab('corr')">Correlations</a>
-    <a onclick="showTab('geo')"> Geo Intel</a>
+    
   </div>
   <div class="nav-right">
     <div class="nav-status">
@@ -944,6 +973,318 @@ button:disabled { opacity:.42; cursor:not-allowed; transform:none; }
       </div>
     </div>
   </div>
+<section id="geo-intelligence" class="geo-intelligence-section">
+
+  <div class="section-title">🌍 Geo Intelligence &amp; IP Attribution</div>
+
+  <div style="max-width:1400px;margin:0 auto;padding:0 2rem 3rem;">
+
+    <!-- ── Hero stat strip ──────────────────────────────────────────────── -->
+    <div class="geo-hero">
+      <div class="geo-stat-card" style="--geo-accent:var(--accent)">
+        <div class="geo-stat-label">Total IPs Tracked</div>
+        <div class="geo-stat-val" id="geo-total-ips">0</div>
+        <div class="geo-stat-sub" id="geo-total-sub">0 internal · 0 external</div>
+      </div>
+      <div class="geo-stat-card" style="--geo-accent:var(--accent3)">
+        <div class="geo-stat-label">Countries Seen</div>
+        <div class="geo-stat-val" id="geo-countries" style="color:var(--accent3)">0</div>
+        <div class="geo-stat-sub" id="geo-countries-sub">—</div>
+      </div>
+      <div class="geo-stat-card" style="--geo-accent:#a855f7">
+        <div class="geo-stat-label">TOR / VPN</div>
+        <div class="geo-stat-val" id="geo-tor-count" style="color:#a855f7">0</div>
+        <div class="geo-stat-sub">Anonymous proxies</div>
+      </div>
+      <div class="geo-stat-card" style="--geo-accent:var(--accent3)">
+        <div class="geo-stat-label">Cloud IPs</div>
+        <div class="geo-stat-val" id="geo-cloud-count" style="color:var(--accent3)">0</div>
+        <div class="geo-stat-sub" id="geo-cloud-sub">—</div>
+      </div>
+      <div class="geo-stat-card" style="--geo-accent:var(--danger)">
+        <div class="geo-stat-label">Malicious / Blocked</div>
+        <div class="geo-stat-val" id="geo-mali-count" style="color:var(--danger)">0</div>
+        <div class="geo-stat-sub" id="geo-mali-sub">—</div>
+      </div>
+      <div class="geo-stat-card" style="--geo-accent:var(--warning)">
+        <div class="geo-stat-label">High Risk Countries</div>
+        <div class="geo-stat-val" id="geo-hicountry-count" style="color:var(--warning)">0</div>
+        <div class="geo-stat-sub">Risk score ≥ 75</div>
+      </div>
+    </div>
+
+    <!-- ── Geo Threat Map ──────────────────────────────────────────────── -->
+    <div class="card" style="margin-bottom:1.5rem;padding:1.25rem;">
+      <div class="card-header" style="margin-bottom:1rem;">
+        <div class="card-title">
+          🗺 Geo Threat Map — Attack Origin Visualization
+        </div>
+      </div>
+      <div class="geo-map-toolbar" aria-label="Globe controls">
+        <button class="ctrl-btn" onclick="geoMapReset()" type="button">⌖ Reset view</button>
+        <button class="ctrl-btn" onclick="geoGlobeToggleRotate()" id="geoRotateBtn" type="button">Ⅱ Pause rotation</button>
+        <button class="ctrl-btn" onclick="geoMapToggleLines()" id="geoMapLinesBtn" type="button">Hide attack paths</button>
+        <span class="badge live">LIVE GEOIP</span>
+      </div>
+      <div class="geo-visual-layout" style="margin-top:12px;">
+      <div id="geoMapWrap">
+        <div id="geoGlobe" aria-label="Interactive three-dimensional Earth threat globe"></div>
+        <canvas id="geoMapCanvas"></canvas>
+        <div class="geo-map-legend">
+          <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#ff4d6d"></div>Malicious</div>
+          <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#ffaa00"></div>Suspicious</div>
+          <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#00ff9d"></div>Clean</div>
+          <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#4d9fff"></div>Cloud</div>
+          <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#a855f7"></div>TOR/VPN</div>
+        </div>
+        <div class="geo-map-tooltip" id="geoMapTooltip"></div>
+        <div style="position:absolute;top:10px;left:14px;font-family:'Space Mono',monospace;font-size:.58rem;color:rgba(0,255,157,.35);letter-spacing:2px;pointer-events:none;">
+          GEO THREAT MAP · REAL-TIME
+        </div>
+        <div id="geoMapEmpty" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);gap:.5rem;">
+          <div style="font-size:2rem;opacity:.3">🌍</div>
+          <div style="font-size:.85rem">No geo data yet — start packet capture</div>
+        </div>
+      </div>
+      <aside class="geo-globe-side" aria-label="Live geographic threat summary">
+        <div class="geo-glass-panel">
+          <div class="geo-side-kicker">Geospatial telemetry</div>
+          <div class="geo-side-value" id="geo-globe-points">0</div>
+          <div class="geo-side-caption">Mapped public IP locations from the live GeoIP feed.</div>
+        </div>
+        <div class="geo-glass-panel">
+          <div class="geo-side-kicker">Elevated threat locations</div>
+          <div class="geo-side-value" id="geo-globe-risk" style="color:#ff7087">0</div>
+          <div class="geo-side-caption">Locations with a threat score of 40 or higher.</div>
+        </div>
+        <div class="geo-glass-panel" style="flex:1;">
+          <div class="geo-side-kicker">Globe interaction</div>
+          <div class="geo-side-row"><span>Drag</span><strong>Rotate</strong></div>
+          <div class="geo-side-row"><span>Scroll</span><strong>Zoom</strong></div>
+          <div class="geo-side-row"><span>Click marker</span><strong>IP details</strong></div>
+          <div class="geo-side-caption" id="geo-globe-status" role="status">Preparing 3D renderer…</div>
+        </div>
+      </aside>
+      </div>
+    </div>
+
+    <!-- ── Analytics Grid ──────────────────────────────────────────────── -->
+    <div class="geo-analytics-grid">
+
+      <!-- Top Attacking Countries -->
+      <div class="geo-anl-card">
+        <div class="geo-anl-title">
+          <span>🏴 Top Attacking Countries</span>
+          <span class="badge danger" id="geo-country-badge">0</span>
+        </div>
+        <div id="geoCountryBars">
+          <div class="empty-state" style="padding:20px"><div class="icon">🌐</div>No data</div>
+        </div>
+      </div>
+
+      <!-- Most Active ISPs -->
+      <div class="geo-anl-card">
+        <div class="geo-anl-title">
+          <span>🏢 Most Active ISPs</span>
+          <span class="badge info" id="geo-isp-badge">0</span>
+        </div>
+        <div id="geoISPList" style="max-height:200px;overflow-y:auto;">
+          <div class="empty-state" style="padding:20px"><div class="icon">🏢</div>No data</div>
+        </div>
+      </div>
+
+      <!-- Internal vs External -->
+      <div class="geo-anl-card">
+        <div class="geo-anl-title"><span>🔀 Internal vs External</span></div>
+        <div class="geo-donut-wrap">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(33,38,45,.6)" stroke-width="14"/>
+            <circle id="geoDonutExt" cx="50" cy="50" r="38" fill="none" stroke="var(--danger)" stroke-width="14"
+              stroke-dasharray="238.76" stroke-dashoffset="238.76" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .7s"/>
+            <circle id="geoDonutInt" cx="50" cy="50" r="38" fill="none" stroke="var(--accent)" stroke-width="14"
+              stroke-dasharray="238.76" stroke-dashoffset="238.76" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .7s"/>
+          </svg>
+          <div style="flex:1">
+            <div style="display:flex;flex-direction:column;gap:.6rem">
+              <div style="display:flex;justify-content:space-between;font-size:.78rem">
+                <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--danger);display:inline-block"></span>External</span>
+                <span id="geoExtPct" style="font-family:'Space Mono',monospace;font-weight:700;color:var(--danger)">0%</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:.78rem">
+                <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--accent);display:inline-block"></span>Internal</span>
+                <span id="geoIntPct" style="font-family:'Space Mono',monospace;font-weight:700;color:var(--accent)">0%</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:.78rem">
+                <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:#a855f7;display:inline-block"></span>Cloud/TOR</span>
+                <span id="geoAnonPct" style="font-family:'Space Mono',monospace;font-weight:700;color:#a855f7">0%</span>
+              </div>
+              <div style="border-top:1px solid var(--border);padding-top:.5rem;font-size:.72rem;color:var(--muted)">
+                <span id="geoExtCount">0</span> ext · <span id="geoIntCount">0</span> int · <span id="geoAnonCount">0</span> cloud
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Country Risk Heatmap -->
+      <div class="geo-anl-card">
+        <div class="geo-anl-title">
+          <span>🔥 Country Risk Heatmap</span>
+          <button class="ctrl-btn" style="font-size:.65rem;padding:2px 8px" onclick="renderGeoHeatmap(true)">Refresh</button>
+        </div>
+        <div class="geo-heatmap" id="geoHeatmap">
+          <div class="empty-state" style="grid-column:1/-1;padding:20px"><div class="icon">🔥</div>No data</div>
+        </div>
+      </div>
+
+      <!-- ASN Analytics -->
+      <div class="geo-anl-card">
+        <div class="geo-anl-title">
+          <span>🔢 ASN Analytics</span>
+          <span class="badge info" id="geo-asn-badge">0</span>
+        </div>
+        <div id="geoASNList" style="max-height:200px;overflow-y:auto;">
+          <div class="empty-state" style="padding:20px"><div class="icon">🔢</div>No data</div>
+        </div>
+      </div>
+
+      <!-- Threat Distribution -->
+      <div class="geo-anl-card">
+        <div class="geo-anl-title"><span>📊 Threat Distribution</span></div>
+        <div id="geoThreatDist"></div>
+        <!-- Attack Timeline -->
+        <div style="margin-top:1rem;">
+          <div style="font-size:.62rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:700;margin-bottom:.5rem">Attack Timeline (24h)</div>
+          <div class="geo-timeline" id="geoTimeline">
+            <!-- 24 bars rendered by JS -->
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:3px;font-family:'Space Mono',monospace;font-size:.55rem;color:rgba(125,133,144,.5)">
+            <span>24h</span><span>12h</span><span>now</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── Cloud / TOR row ─────────────────────────────────────────────── -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;">
+
+      <!-- Cloud Provider -->
+      <div class="geo-anl-card">
+        <div class="geo-anl-title"><span>☁ Cloud Provider Traffic</span></div>
+        <div id="geoCloudList">
+          <div class="empty-state"><div class="icon">☁</div>No cloud traffic detected</div>
+        </div>
+      </div>
+
+      <!-- TOR / VPN Intelligence -->
+      <div class="geo-anl-card">
+        <div class="geo-anl-title">
+          <span>🧅 TOR / VPN Intelligence</span>
+          <span class="badge warning" id="geo-anom-badge">0</span>
+        </div>
+        <div id="geoTorList" style="max-height:180px;overflow-y:auto;">
+          <div class="empty-state"><div class="icon">🧅</div>No TOR/VPN traffic detected</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── Full IP Attribution Table ─────────────────────────────────── -->
+    <div class="card" style="margin-bottom:2rem;">
+      <div class="card-header">
+        <div class="card-title">📋 IP Intelligence Table — Click a row to inspect</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge live" id="geo-table-badge">0 IPs</span>
+          <button class="ctrl-btn" onclick="exportGeoCSV()" style="font-size:.72rem">⬇ Export CSV</button>
+        </div>
+      </div>
+
+      <!-- Filter bar -->
+      <div class="geo-filter-bar">
+        <input class="geo-search" id="geoSearch" type="text" placeholder="🔍 Search IP / country / ISP / ASN…"
+          oninput="filterGeoTable(this.value)" style="width:260px">
+
+        <!-- Country filter -->
+        <span class="geo-filter-label">Country:</span>
+        <div class="custom-select" id="geo-filter-country" data-value="all" role="combobox" aria-label="Filter by country" aria-expanded="false" style="width:130px">
+          <div class="custom-select__trigger" tabindex="0">
+            <span class="custom-select__label">All</span>
+            <span class="custom-select__arrow"></span>
+          </div>
+          <div class="custom-select__panel" role="listbox">
+            <div class="custom-select__option selected" data-value="all" role="option" aria-selected="true">All</div>
+          </div>
+        </div>
+
+        <!-- Threat level filter -->
+        <span class="geo-filter-label">Threat:</span>
+        <div class="custom-select" id="geo-filter-threat" data-value="all" role="combobox" aria-label="Filter by threat" aria-expanded="false" style="width:140px">
+          <div class="custom-select__trigger" tabindex="0">
+            <span class="custom-select__label">All</span>
+            <span class="custom-select__arrow"></span>
+          </div>
+          <div class="custom-select__panel" role="listbox">
+            <div class="custom-select__option selected" data-value="all" role="option">All</div>
+            <div class="custom-select__option" data-value="MALICIOUS" role="option">Malicious</div>
+            <div class="custom-select__option" data-value="SUSPICIOUS" role="option">Suspicious</div>
+            <div class="custom-select__option" data-value="BLOCKED" role="option">Blocked</div>
+            <div class="custom-select__option" data-value="CLEAN" role="option">Clean</div>
+          </div>
+        </div>
+
+        <!-- IP type filter -->
+        <span class="geo-filter-label">Type:</span>
+        <div class="custom-select" id="geo-filter-iptype" data-value="all" role="combobox" aria-label="Filter by IP type" aria-expanded="false" style="width:120px">
+          <div class="custom-select__trigger" tabindex="0">
+            <span class="custom-select__label">All</span>
+            <span class="custom-select__arrow"></span>
+          </div>
+          <div class="custom-select__panel" role="listbox">
+            <div class="custom-select__option selected" data-value="all" role="option">All</div>
+            <div class="custom-select__option" data-value="public" role="option">Public</div>
+            <div class="custom-select__option" data-value="private" role="option">Private</div>
+            <div class="custom-select__option" data-value="tor" role="option">TOR</div>
+            <div class="custom-select__option" data-value="cloud" role="option">Cloud</div>
+          </div>
+        </div>
+
+        <button class="ctrl-btn" onclick="resetGeoFilters()" style="font-size:.72rem;margin-left:auto">↺ Reset</button>
+      </div>
+
+      <!-- Table -->
+      <div style="overflow-x:auto;max-height:480px;overflow-y:auto;">
+        <table class="geo-table" id="geoTable">
+          <thead>
+            <tr>
+              <th data-col="ip"           onclick="geoSortBy('ip')">IP Address</th>
+              <th data-col="country"      onclick="geoSortBy('country')">🏴 Country</th>
+              <th data-col="city"         onclick="geoSortBy('city')">City/Region</th>
+              <th data-col="isp"          onclick="geoSortBy('isp')">ISP / Org</th>
+              <th data-col="asn"          onclick="geoSortBy('asn')">ASN</th>
+              <th data-col="threat_score" onclick="geoSortBy('threat_score')">Threat Score</th>
+              <th data-col="threat_status" onclick="geoSortBy('threat_status')">Status</th>
+              <th data-col="packet_count" onclick="geoSortBy('packet_count')">Packets</th>
+              <th data-col="attack_count" onclick="geoSortBy('attack_count')">Attacks</th>
+              <th>Tags</th>
+              <th data-col="last_seen"    onclick="geoSortBy('last_seen')">Last Seen</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="geoTableBody">
+            <tr><td colspan="12" class="empty-state">
+              <div class="icon">🌍</div>
+              No IP data — start packet capture to populate geo intelligence.
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /max-width wrapper -->
+
+</section><!-- /geo-intelligence -->
+
 </div>
 
 <!-- ══════════════ ALERTS TAB ══════════════ -->
@@ -1715,7 +2056,7 @@ window.ingestAlert = function(alert) {
   // Geo tab live update — only refresh the table if the geo tab is visible
   // (cheap check: avoid touching the DOM when user is on another tab)
   (function() {
-    var geoPanel = document.getElementById('tab-geo');
+    var geoPanel = document.getElementById('tab-overview');
     if (geoPanel && geoPanel.style.display !== 'none') {
       if (typeof window.renderGeoTable === 'function') {
         clearTimeout(window._geoTableDebounce);
@@ -2284,40 +2625,24 @@ function pauseTerminal() {
 
 // ════════════ NAV / TABS ════════════
 function showTab(tab) {
-  // Include all tabs — native + Python-injected (threat, corr)
-  ['overview','alerts','blocked','flow','threat','corr','geo'].forEach(t => {
-    const el = document.getElementById('tab-'+t);
-    if (el) el.style.display = t===tab ? 'block' : 'none';
+  ['overview','alerts','blocked','flow','threat','corr'].forEach(t => {
+    const el = document.getElementById('tab-' + t);
+    if (el) el.style.display = t === tab ? 'block' : 'none';
   });
   document.querySelectorAll('.nav-links a').forEach(a => {
     const oc = a.getAttribute('onclick') || '';
-    a.classList.toggle('active', oc.includes("'"+tab+"'") || oc.includes('"'+tab+'"'));
+    a.classList.toggle('active', oc.includes("'" + tab + "'") || oc.includes('"' + tab + '"'));
   });
-  if (tab==='blocked') updateBlockedTable();
-  if (tab==='alerts')  renderAlertsTable();
-  if (tab==='threat')  window.renderThreatScores && window.renderThreatScores();
-  if (tab==='corr')    window.renderCorrelations && window.renderCorrelations();
-  if (tab==='flow' && window._initFlowCanvas) window._initFlowCanvas();
-  if (tab==='geo') {
-    console.log('[GeoIntel] Geo tab activated');
-    // Map must be (re-)initialised after tab becomes visible, because the canvas
-    // has clientWidth = 0 while the tab is hidden (display:none).
+  if (tab === 'blocked') updateBlockedTable();
+  if (tab === 'alerts') renderAlertsTable();
+  if (tab === 'threat') window.renderThreatScores && window.renderThreatScores();
+  if (tab === 'corr') window.renderCorrelations && window.renderCorrelations();
+  if (tab === 'flow' && window._initFlowCanvas) window._initFlowCanvas();
+  if (tab === 'overview') {
     setTimeout(function() {
-      try {
-        // Always re-size/init the map so it fills the now-visible wrap
-        if (window._geoInitMap) window._geoInitMap();
-        // Render table
-        if (window.renderGeoTable) window.renderGeoTable();
-        // Re-hide the empty-state overlay if data already arrived from Python
-        var mapEmpty = document.getElementById('geoMapEmpty');
-        if (mapEmpty && window._geoAllRows && window._geoAllRows.length > 0) {
-          mapEmpty.style.display = 'none';
-        }
-        // Empty GeoIP state is intentional until the Python backend supplies real observations.
-      } catch(e) {
-        console.error('[GeoIntel] Tab activation error:', e.message, e.stack);
-      }
-    }, 30);
+      if (window._geoInitMap) window._geoInitMap();
+      if (window.renderGeoTable) window.renderGeoTable();
+    }, 80);
   }
 }
 
@@ -2648,6 +2973,10 @@ window.onload = () => {
   _buildChartDOM();
   renderChart();
   startTerminal();
+  setTimeout(() => {
+    if (window._geoInitMap) window._geoInitMap();
+    if (window.renderGeoTable) window.renderGeoTable();
+  }, 150);
 };
 </script>
 
@@ -2716,315 +3045,7 @@ window.onload = () => {
 <div class="geo-row-tooltip" id="geoRowTooltip"></div>
 
 <!-- ══════ MAIN GEO TAB ══════ -->
-<div id="tab-geo" style="display:none">
-  <div class="section-title">🌍 Geo Intelligence &amp; IP Attribution</div>
 
-  <div style="max-width:1400px;margin:0 auto;padding:0 2rem 3rem;">
-
-    <!-- ── Hero stat strip ──────────────────────────────────────────────── -->
-    <div class="geo-hero">
-      <div class="geo-stat-card" style="--geo-accent:var(--accent)">
-        <div class="geo-stat-label">Total IPs Tracked</div>
-        <div class="geo-stat-val" id="geo-total-ips">0</div>
-        <div class="geo-stat-sub" id="geo-total-sub">0 internal · 0 external</div>
-      </div>
-      <div class="geo-stat-card" style="--geo-accent:var(--accent3)">
-        <div class="geo-stat-label">Countries Seen</div>
-        <div class="geo-stat-val" id="geo-countries" style="color:var(--accent3)">0</div>
-        <div class="geo-stat-sub" id="geo-countries-sub">—</div>
-      </div>
-      <div class="geo-stat-card" style="--geo-accent:#a855f7">
-        <div class="geo-stat-label">TOR / VPN</div>
-        <div class="geo-stat-val" id="geo-tor-count" style="color:#a855f7">0</div>
-        <div class="geo-stat-sub">Anonymous proxies</div>
-      </div>
-      <div class="geo-stat-card" style="--geo-accent:var(--accent3)">
-        <div class="geo-stat-label">Cloud IPs</div>
-        <div class="geo-stat-val" id="geo-cloud-count" style="color:var(--accent3)">0</div>
-        <div class="geo-stat-sub" id="geo-cloud-sub">—</div>
-      </div>
-      <div class="geo-stat-card" style="--geo-accent:var(--danger)">
-        <div class="geo-stat-label">Malicious / Blocked</div>
-        <div class="geo-stat-val" id="geo-mali-count" style="color:var(--danger)">0</div>
-        <div class="geo-stat-sub" id="geo-mali-sub">—</div>
-      </div>
-      <div class="geo-stat-card" style="--geo-accent:var(--warning)">
-        <div class="geo-stat-label">High Risk Countries</div>
-        <div class="geo-stat-val" id="geo-hicountry-count" style="color:var(--warning)">0</div>
-        <div class="geo-stat-sub">Risk score ≥ 75</div>
-      </div>
-    </div>
-
-    <!-- ── Geo Threat Map ──────────────────────────────────────────────── -->
-    <div class="card" style="margin-bottom:1.5rem;padding:1.25rem;">
-      <div class="card-header" style="margin-bottom:1rem;">
-        <div class="card-title">
-          🗺 Geo Threat Map — Attack Origin Visualization
-        </div>
-      </div>
-      <div class="geo-map-toolbar" aria-label="Globe controls">
-        <button class="ctrl-btn" onclick="geoMapReset()" type="button">⌖ Reset view</button>
-        <button class="ctrl-btn" onclick="geoGlobeToggleRotate()" id="geoRotateBtn" type="button">Ⅱ Pause rotation</button>
-        <button class="ctrl-btn" onclick="geoMapToggleLines()" id="geoMapLinesBtn" type="button">Hide attack paths</button>
-        <span class="badge live">LIVE GEOIP</span>
-      </div>
-      <div class="geo-visual-layout" style="margin-top:12px;">
-      <div id="geoMapWrap">
-        <div id="geoGlobe" aria-label="Interactive three-dimensional Earth threat globe"></div>
-        <canvas id="geoMapCanvas"></canvas>
-        <div class="geo-map-legend">
-          <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#ff4d6d"></div>Malicious</div>
-          <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#ffaa00"></div>Suspicious</div>
-          <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#00ff9d"></div>Clean</div>
-          <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#4d9fff"></div>Cloud</div>
-          <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#a855f7"></div>TOR/VPN</div>
-        </div>
-        <div class="geo-map-tooltip" id="geoMapTooltip"></div>
-        <div style="position:absolute;top:10px;left:14px;font-family:'Space Mono',monospace;font-size:.58rem;color:rgba(0,255,157,.35);letter-spacing:2px;pointer-events:none;">
-          GEO THREAT MAP · REAL-TIME
-        </div>
-        <div id="geoMapEmpty" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);gap:.5rem;">
-          <div style="font-size:2rem;opacity:.3">🌍</div>
-          <div style="font-size:.85rem">No geo data yet — start packet capture</div>
-        </div>
-      </div>
-      <aside class="geo-globe-side" aria-label="Live geographic threat summary">
-        <div class="geo-glass-panel">
-          <div class="geo-side-kicker">Geospatial telemetry</div>
-          <div class="geo-side-value" id="geo-globe-points">0</div>
-          <div class="geo-side-caption">Mapped public IP locations from the live GeoIP feed.</div>
-        </div>
-        <div class="geo-glass-panel">
-          <div class="geo-side-kicker">Elevated threat locations</div>
-          <div class="geo-side-value" id="geo-globe-risk" style="color:#ff7087">0</div>
-          <div class="geo-side-caption">Locations with a threat score of 40 or higher.</div>
-        </div>
-        <div class="geo-glass-panel" style="flex:1;">
-          <div class="geo-side-kicker">Globe interaction</div>
-          <div class="geo-side-row"><span>Drag</span><strong>Rotate</strong></div>
-          <div class="geo-side-row"><span>Scroll</span><strong>Zoom</strong></div>
-          <div class="geo-side-row"><span>Click marker</span><strong>IP details</strong></div>
-          <div class="geo-side-caption" id="geo-globe-status" role="status">Preparing 3D renderer…</div>
-        </div>
-      </aside>
-      </div>
-    </div>
-
-    <!-- ── Analytics Grid ──────────────────────────────────────────────── -->
-    <div class="geo-analytics-grid">
-
-      <!-- Top Attacking Countries -->
-      <div class="geo-anl-card">
-        <div class="geo-anl-title">
-          <span>🏴 Top Attacking Countries</span>
-          <span class="badge danger" id="geo-country-badge">0</span>
-        </div>
-        <div id="geoCountryBars">
-          <div class="empty-state" style="padding:20px"><div class="icon">🌐</div>No data</div>
-        </div>
-      </div>
-
-      <!-- Most Active ISPs -->
-      <div class="geo-anl-card">
-        <div class="geo-anl-title">
-          <span>🏢 Most Active ISPs</span>
-          <span class="badge info" id="geo-isp-badge">0</span>
-        </div>
-        <div id="geoISPList" style="max-height:200px;overflow-y:auto;">
-          <div class="empty-state" style="padding:20px"><div class="icon">🏢</div>No data</div>
-        </div>
-      </div>
-
-      <!-- Internal vs External -->
-      <div class="geo-anl-card">
-        <div class="geo-anl-title"><span>🔀 Internal vs External</span></div>
-        <div class="geo-donut-wrap">
-          <svg width="100" height="100" viewBox="0 0 100 100">
-            <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(33,38,45,.6)" stroke-width="14"/>
-            <circle id="geoDonutExt" cx="50" cy="50" r="38" fill="none" stroke="var(--danger)" stroke-width="14"
-              stroke-dasharray="238.76" stroke-dashoffset="238.76" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .7s"/>
-            <circle id="geoDonutInt" cx="50" cy="50" r="38" fill="none" stroke="var(--accent)" stroke-width="14"
-              stroke-dasharray="238.76" stroke-dashoffset="238.76" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .7s"/>
-          </svg>
-          <div style="flex:1">
-            <div style="display:flex;flex-direction:column;gap:.6rem">
-              <div style="display:flex;justify-content:space-between;font-size:.78rem">
-                <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--danger);display:inline-block"></span>External</span>
-                <span id="geoExtPct" style="font-family:'Space Mono',monospace;font-weight:700;color:var(--danger)">0%</span>
-              </div>
-              <div style="display:flex;justify-content:space-between;font-size:.78rem">
-                <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--accent);display:inline-block"></span>Internal</span>
-                <span id="geoIntPct" style="font-family:'Space Mono',monospace;font-weight:700;color:var(--accent)">0%</span>
-              </div>
-              <div style="display:flex;justify-content:space-between;font-size:.78rem">
-                <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:#a855f7;display:inline-block"></span>Cloud/TOR</span>
-                <span id="geoAnonPct" style="font-family:'Space Mono',monospace;font-weight:700;color:#a855f7">0%</span>
-              </div>
-              <div style="border-top:1px solid var(--border);padding-top:.5rem;font-size:.72rem;color:var(--muted)">
-                <span id="geoExtCount">0</span> ext · <span id="geoIntCount">0</span> int · <span id="geoAnonCount">0</span> cloud
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Country Risk Heatmap -->
-      <div class="geo-anl-card">
-        <div class="geo-anl-title">
-          <span>🔥 Country Risk Heatmap</span>
-          <button class="ctrl-btn" style="font-size:.65rem;padding:2px 8px" onclick="renderGeoHeatmap(true)">Refresh</button>
-        </div>
-        <div class="geo-heatmap" id="geoHeatmap">
-          <div class="empty-state" style="grid-column:1/-1;padding:20px"><div class="icon">🔥</div>No data</div>
-        </div>
-      </div>
-
-      <!-- ASN Analytics -->
-      <div class="geo-anl-card">
-        <div class="geo-anl-title">
-          <span>🔢 ASN Analytics</span>
-          <span class="badge info" id="geo-asn-badge">0</span>
-        </div>
-        <div id="geoASNList" style="max-height:200px;overflow-y:auto;">
-          <div class="empty-state" style="padding:20px"><div class="icon">🔢</div>No data</div>
-        </div>
-      </div>
-
-      <!-- Threat Distribution -->
-      <div class="geo-anl-card">
-        <div class="geo-anl-title"><span>📊 Threat Distribution</span></div>
-        <div id="geoThreatDist"></div>
-        <!-- Attack Timeline -->
-        <div style="margin-top:1rem;">
-          <div style="font-size:.62rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:700;margin-bottom:.5rem">Attack Timeline (24h)</div>
-          <div class="geo-timeline" id="geoTimeline">
-            <!-- 24 bars rendered by JS -->
-          </div>
-          <div style="display:flex;justify-content:space-between;margin-top:3px;font-family:'Space Mono',monospace;font-size:.55rem;color:rgba(125,133,144,.5)">
-            <span>24h</span><span>12h</span><span>now</span>
-          </div>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- ── Cloud / TOR row ─────────────────────────────────────────────── -->
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;">
-
-      <!-- Cloud Provider -->
-      <div class="geo-anl-card">
-        <div class="geo-anl-title"><span>☁ Cloud Provider Traffic</span></div>
-        <div id="geoCloudList">
-          <div class="empty-state"><div class="icon">☁</div>No cloud traffic detected</div>
-        </div>
-      </div>
-
-      <!-- TOR / VPN Intelligence -->
-      <div class="geo-anl-card">
-        <div class="geo-anl-title">
-          <span>🧅 TOR / VPN Intelligence</span>
-          <span class="badge warning" id="geo-anom-badge">0</span>
-        </div>
-        <div id="geoTorList" style="max-height:180px;overflow-y:auto;">
-          <div class="empty-state"><div class="icon">🧅</div>No TOR/VPN traffic detected</div>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- ── Full IP Attribution Table ─────────────────────────────────── -->
-    <div class="card" style="margin-bottom:2rem;">
-      <div class="card-header">
-        <div class="card-title">📋 IP Intelligence Table — Click a row to inspect</div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="badge live" id="geo-table-badge">0 IPs</span>
-          <button class="ctrl-btn" onclick="exportGeoCSV()" style="font-size:.72rem">⬇ Export CSV</button>
-        </div>
-      </div>
-
-      <!-- Filter bar -->
-      <div class="geo-filter-bar">
-        <input class="geo-search" id="geoSearch" type="text" placeholder="🔍 Search IP / country / ISP / ASN…"
-          oninput="filterGeoTable(this.value)" style="width:260px">
-
-        <!-- Country filter -->
-        <span class="geo-filter-label">Country:</span>
-        <div class="custom-select" id="geo-filter-country" data-value="all" role="combobox" aria-label="Filter by country" aria-expanded="false" style="width:130px">
-          <div class="custom-select__trigger" tabindex="0">
-            <span class="custom-select__label">All</span>
-            <span class="custom-select__arrow"></span>
-          </div>
-          <div class="custom-select__panel" role="listbox">
-            <div class="custom-select__option selected" data-value="all" role="option" aria-selected="true">All</div>
-          </div>
-        </div>
-
-        <!-- Threat level filter -->
-        <span class="geo-filter-label">Threat:</span>
-        <div class="custom-select" id="geo-filter-threat" data-value="all" role="combobox" aria-label="Filter by threat" aria-expanded="false" style="width:140px">
-          <div class="custom-select__trigger" tabindex="0">
-            <span class="custom-select__label">All</span>
-            <span class="custom-select__arrow"></span>
-          </div>
-          <div class="custom-select__panel" role="listbox">
-            <div class="custom-select__option selected" data-value="all" role="option">All</div>
-            <div class="custom-select__option" data-value="MALICIOUS" role="option">Malicious</div>
-            <div class="custom-select__option" data-value="SUSPICIOUS" role="option">Suspicious</div>
-            <div class="custom-select__option" data-value="BLOCKED" role="option">Blocked</div>
-            <div class="custom-select__option" data-value="CLEAN" role="option">Clean</div>
-          </div>
-        </div>
-
-        <!-- IP type filter -->
-        <span class="geo-filter-label">Type:</span>
-        <div class="custom-select" id="geo-filter-iptype" data-value="all" role="combobox" aria-label="Filter by IP type" aria-expanded="false" style="width:120px">
-          <div class="custom-select__trigger" tabindex="0">
-            <span class="custom-select__label">All</span>
-            <span class="custom-select__arrow"></span>
-          </div>
-          <div class="custom-select__panel" role="listbox">
-            <div class="custom-select__option selected" data-value="all" role="option">All</div>
-            <div class="custom-select__option" data-value="public" role="option">Public</div>
-            <div class="custom-select__option" data-value="private" role="option">Private</div>
-            <div class="custom-select__option" data-value="tor" role="option">TOR</div>
-            <div class="custom-select__option" data-value="cloud" role="option">Cloud</div>
-          </div>
-        </div>
-
-        <button class="ctrl-btn" onclick="resetGeoFilters()" style="font-size:.72rem;margin-left:auto">↺ Reset</button>
-      </div>
-
-      <!-- Table -->
-      <div style="overflow-x:auto;max-height:480px;overflow-y:auto;">
-        <table class="geo-table" id="geoTable">
-          <thead>
-            <tr>
-              <th data-col="ip"           onclick="geoSortBy('ip')">IP Address</th>
-              <th data-col="country"      onclick="geoSortBy('country')">🏴 Country</th>
-              <th data-col="city"         onclick="geoSortBy('city')">City/Region</th>
-              <th data-col="isp"          onclick="geoSortBy('isp')">ISP / Org</th>
-              <th data-col="asn"          onclick="geoSortBy('asn')">ASN</th>
-              <th data-col="threat_score" onclick="geoSortBy('threat_score')">Threat Score</th>
-              <th data-col="threat_status" onclick="geoSortBy('threat_status')">Status</th>
-              <th data-col="packet_count" onclick="geoSortBy('packet_count')">Packets</th>
-              <th data-col="attack_count" onclick="geoSortBy('attack_count')">Attacks</th>
-              <th>Tags</th>
-              <th data-col="last_seen"    onclick="geoSortBy('last_seen')">Last Seen</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="geoTableBody">
-            <tr><td colspan="12" class="empty-state">
-              <div class="icon">🌍</div>
-              No IP data — start packet capture to populate geo intelligence.
-            </td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-  </div><!-- /max-width wrapper -->
-</div><!-- /tab-geo -->
 
 
 <!-- ═══════════════════════════════════════════════════════════════════════════
@@ -3621,7 +3642,7 @@ window.filterGeoTable = function(q) {
 function filterByCountry(cc) {
   _geoFilterCountry = cc;
   if (window.customSelectSetValue) customSelectSetValue('geo-filter-country', cc);
-  showTab('geo');
+  showTab('overview');
   renderGeoTable();
 }
 
