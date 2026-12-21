@@ -436,7 +436,7 @@ from signatures_improved import (
 )
 
 # ── Severity / category colour maps (used by Qt detail pane & dashboard) ──────
-# Kept from legacy main.py — safe to reference from any UI or logging code.
+# Severity and category colour maps shared by the Qt UI and dashboard.
 SEV_COLORS: dict[str, str] = {
     "CRITICAL": "#ff0040",
     "HIGH":     "#ff4444",
@@ -564,7 +564,7 @@ class Database:
     def save_packet(self, p: dict):
         """Persist every captured packet to the packets table (raw log).
 
-        Ported from legacy main.py — useful for full PCAP-style auditing
+        Retained for full packet-capture auditing
         and forensic replay.  Payload is capped at 300 bytes to bound DB size.
         """
         row = (
@@ -738,7 +738,7 @@ class RateLimiter:
 class IPBlocker:
     """Firewall integration: Windows netsh / Linux iptables.
 
-    Merged improvement from legacy main.py:
+    Merged packet-response improvement:
       - Linux now blocks both INPUT *and* OUTPUT (bidirectional) so spoofed
         reply traffic from a blocked host is also dropped at the kernel.
       - Windows behaviour is unchanged (netsh INPUT rule is sufficient there).
