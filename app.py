@@ -2,7 +2,7 @@
 """
 IPDS Pro — Intrusion Prevention & Detection System
 ====================================================
-Unified production backend (merged from app.py + main.py).
+Unified production backend for the IPDS Pro desktop application.
 
 Features:
   1.  Multi-condition, context-aware signatures (false positive reduction)
