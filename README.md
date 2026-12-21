@@ -302,7 +302,7 @@ sudo python3 app.py
 > On Linux, you can alternatively grant Scapy capabilities to avoid full root:
 > ```bash
 > sudo setcap cap_net_raw=eip $(which python3)
-> python3 main.py
+> python3 app.py
 > ```
 
 ---
@@ -611,7 +611,7 @@ Re-download from MaxMind with a fresh license key. Free accounts require re-down
 **Fix**:
 1. Ensure `PyQt6-WebEngine` is installed: `pip install PyQt6-WebEngine`
 2. Check that `dashboard.html` is in the same directory as `app.py`
-3. Run from the `ipds_tool/` directory, not a subdirectory
+3. Run from the `NIPDS-pro-Application/` directory, not a subdirectory
 
 ---
 
