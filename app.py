@@ -419,12 +419,12 @@ eve_log = EveLogger()
 # ══════════════════════════════════════════════════════════════════════════════
 # ── Geo Intelligence module (drop-in, same folder as app.py) ──────────────────
 try:
-    from geo_intelligence import build_geo_intel, geo_dashboard_js
+    from geo_intelligence import build_geo_intel
     GEO_OK = True
 except ImportError:
     GEO_OK = False
-    log.warning("geo_intelligence.py not found — Geo Intel tab disabled. "
-                "Place geo_intelligence.py in the same folder as app.py.")
+    log.warning("geo_intelligence.py not found — GeoIP dashboard disabled. "
+                "Ensure geo_intelligence.py is installed beside app.py.")
 
 from signatures_improved import (
     SCORE_ALERT, SCORE_TEMP_BLOCK, SCORE_PERM_BLOCK,
