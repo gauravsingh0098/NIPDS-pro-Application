@@ -24,8 +24,8 @@ application and packet detection engine.
   response recommendation.
 - The complete GeoIP Intelligence interface is integrated into the main Overview
   page. It retains the existing GeoIP data pipeline and uses the interactive 3D
-  Earth globe; the obsolete separate Geo Intel tab and 2D canvas fallback are
-  removed. Synthetic fallback GeoIP records are disabled so the map
+  Earth globe; the former separate Geo Intel tab and legacy 2D canvas fallback have
+  been removed. Synthetic fallback GeoIP records are disabled so the map
   displays only telemetry supplied by Python.
 - Sentinel settings can be opened and closed independently of the AI master
   switch, including outside-click and Escape-key dismissal.
