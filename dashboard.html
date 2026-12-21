@@ -572,7 +572,6 @@ block below.                     ║
   border-radius:8px; overflow:hidden; position:relative;
   box-shadow: inset 0 0 60px rgba(0,150,220,.08), 0 0 0 1px rgba(0,180,255,.12);
 }
-#geoMapWrap canvas { position:absolute; inset:0; display:block; }
 .geo-map-legend {
   position:absolute; bottom:12px; left:16px;
   display:flex; gap:16px; background:rgba(1,8,16,.88);
@@ -591,15 +590,6 @@ block below.                     ║
   align-items:center; justify-content:center; font-size:.85rem; transition:all .15s;
 }
 .geo-map-btn:hover { border-color:rgba(0,210,255,.6); color:#00d4ff; box-shadow:0 0 8px rgba(0,200,255,.3); }
-.geo-map-tooltip {
-  position:absolute; pointer-events:none; background:rgba(13,17,23,.97);
-  border:1px solid var(--border); border-radius:6px; padding:8px 12px;
-  font-size:.72rem; font-family:'Space Mono',monospace; color:var(--text);
-  min-width:160px; opacity:0; visibility:hidden; transition:opacity .15s;
-  z-index:20;
-}
-.geo-map-tooltip.show { opacity:1; visibility:visible; }
-
 /* ── Analytics panels ─────────────────────────────────────────────────────── */
 .geo-analytics-grid {
   display:grid; grid-template-columns:1fr 1fr 1fr;
@@ -750,7 +740,6 @@ button:disabled { opacity:.42; cursor:not-allowed; transform:none; }
 #geoGlobe:active { cursor:grabbing; }
 #geoGlobe canvas { display:block; width:100%; height:100%; outline:none; }
 #geoMapWrap.globe-ready #geoGlobe { display:block; }
-#geoMapWrap.globe-ready #geoMapCanvas { display:none; }
 #geoMapWrap.globe-ready::after { opacity:.25; pointer-events:none; }
 .geo-globe-side { display:flex; flex-direction:column; gap:10px; min-width:0; }
 .geo-glass-panel { padding:14px; border-radius:15px; border:1px solid rgba(165,220,245,.15); background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.018)); backdrop-filter:blur(18px); box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
@@ -1029,7 +1018,7 @@ button:disabled { opacity:.42; cursor:not-allowed; transform:none; }
       <div class="geo-visual-layout" style="margin-top:12px;">
       <div id="geoMapWrap">
         <div id="geoGlobe" aria-label="Interactive three-dimensional Earth threat globe"></div>
-        <canvas id="geoMapCanvas"></canvas>
+        
         <div class="geo-map-legend">
           <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#ff4d6d"></div>Malicious</div>
           <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#ffaa00"></div>Suspicious</div>
@@ -1037,7 +1026,7 @@ button:disabled { opacity:.42; cursor:not-allowed; transform:none; }
           <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#4d9fff"></div>Cloud</div>
           <div class="geo-map-legend-item"><div class="geo-map-dot" style="background:#a855f7"></div>TOR/VPN</div>
         </div>
-        <div class="geo-map-tooltip" id="geoMapTooltip"></div>
+        
         <div style="position:absolute;top:10px;left:14px;font-family:'Space Mono',monospace;font-size:.58rem;color:rgba(0,255,157,.35);letter-spacing:2px;pointer-events:none;">
           GEO THREAT MAP · REAL-TIME
         </div>
@@ -3133,14 +3122,8 @@ window.ingestGeoData = function(data) {
     renderGeoCloud();
     renderGeoTor();
     renderGeoTable();
-    // Initialise the map canvas if not done yet (handles the case where
-    // Python pushes data before the user has opened the geo tab).
-    // Drive map particle refresh (no canvas init — that's triggered by showTab only)
+    // Refresh the 3D globe with the latest verified GeoIP observations.
     geoMapRender();
-    _geoGlobeRefresh();
-    // If the pending-init flag was set (data arrived before tab was opened),
-    // try to init now in case the tab has since been shown.
-    if (_mapInitPending) _initMap();
     _updateCountryFilter();
 
     // Hide map empty-state overlay whenever we have real rows
@@ -3876,358 +3859,13 @@ window.exportGeoCSV = function() {
   if (typeof toast === 'function') toast('Geo intelligence exported as CSV', 'success');
 };
 
-// ════════════════════════════════════════════════════════════════════════════
-// ██  WORLD MAP — Canvas projection (Equirectangular / Miller approximation)
-//     Fully self-contained. No external libs. QWebEngineView safe.
-// ════════════════════════════════════════════════════════════════════════════
-var _mapCanvas, _mapCtx, _mapAnimId;
+// 3D GeoIP globe state — no 2D canvas fallback.
 var _geoGlobeInstance = null;
 var _geoGlobeLoading = false;
 var _geoGlobeReady = false;
 var _geoGlobeRotate = true;
 var _geoGlobeScriptRequested = false;
 var _geoGlobeResizeObserver = null;
-var _mapAnimParticles = [];
-var _mapScale         = 1;
-var _mapDrag          = false;
-var _mapDragStart     = { x:0, y:0 };
-var _mapPan           = { x:0, y:0 };
-// Offscreen cache: static map drawn once, blitted every frame (huge perf win)
-var _mapOffscreen     = null;
-var _mapCacheKey      = '';
-
-// ════════════════════════════════════════════════════════════════════════════
-// REAL WORLD MAP — Natural Earth GeoJSON via TopoJSON CDN
-// Accurate country outlines rendered via canvas Path2D + pan/zoom transform
-// ════════════════════════════════════════════════════════════════════════════
-var _geoWorldLoadState = 'idle';
-
-// ════════════════════════════════════════════════════════════════════════════
-// EMBEDDED WORLD MAP — detailed [lon,lat] polygons, no CDN required
-// Natural Earth-derived, equirectangular projection, QWebEngine safe
-// ════════════════════════════════════════════════════════════════════════════
-var _GEO_LAND = [
-// ── NORTH AMERICA ────────────────────────────────────────────────────────────
-// Canada main
-[[-140,60],[-137,59],[-136,58],[-132,56],[-130,54],[-126,50],[-124,49],[-110,49],[-95,49],[-88,48],[-84,46],[-83,45],[-82,43],[-79,43],[-76,44],[-75,45],[-72,45],[-70,47],[-67,47],[-65,44],[-61,46],[-60,47],[-58,47],[-55,47],[-54,47],[-53,52],[-55,55],[-58,58],[-60,58],[-64,60],[-67,62],[-68,63],[-74,65],[-77,68],[-83,70],[-86,70],[-90,72],[-95,74],[-100,74],[-105,72],[-110,74],[-115,72],[-120,70],[-125,68],[-130,66],[-132,62],[-136,60],[-140,60]],
-// Canadian Arctic islands (simplified)
-[[-85,74],[-80,73],[-75,72],[-72,74],[-78,76],[-85,76],[-85,74]],
-[[-95,76],[-90,76],[-88,78],[-95,78],[-100,76],[-95,76]],
-// Greenland
-[[-74,76],[-70,78],[-66,82],[-52,83],[-44,83],[-25,82],[-20,80],[-18,77],[-22,74],[-28,70],[-38,65],[-44,62],[-52,67],[-58,68],[-64,70],[-68,72],[-74,76]],
-// Alaska
-[[-168,66],[-166,64],[-163,60],[-160,58],[-157,57],[-153,57],[-152,58],[-150,60],[-148,61],[-146,61],[-141,60],[-141,65],[-141,70],[-155,71],[-160,72],[-163,70],[-168,66]],
-// USA contiguous
-[[-124,49],[-110,49],[-104,49],[-97,49],[-95,49],[-88,48],[-84,46],[-83,45],[-82,43],[-79,43],[-76,44],[-72,45],[-70,47],[-67,44],[-70,42],[-71,41],[-74,39],[-75,38],[-76,35],[-77,34],[-79,33],[-81,31],[-82,30],[-84,30],[-85,30],[-88,30],[-89,29],[-90,29],[-91,29],[-94,30],[-97,26],[-97,28],[-100,28],[-101,28],[-104,29],[-106,31],[-108,31],[-110,31],[-111,31],[-114,32],[-117,32],[-117,33],[-120,37],[-122,37],[-124,40],[-124,46],[-124,49]],
-// Florida peninsula
-[[-81,31],[-80,25],[-81,25],[-82,28],[-84,30],[-81,31]],
-// Mexico
-[[-117,32],[-114,32],[-111,31],[-110,23],[-108,23],[-107,24],[-105,22],[-104,19],[-99,17],[-94,18],[-92,19],[-90,21],[-89,21],[-87,17],[-88,16],[-90,16],[-92,16],[-94,18],[-97,20],[-98,22],[-100,22],[-102,22],[-104,19],[-106,20],[-109,23],[-110,24],[-114,26],[-115,30],[-117,32]],
-// Guatemala + Honduras + El Salvador + Nicaragua + Costa Rica + Panama
-[[-90,18],[-89,15],[-88,15],[-87,14],[-86,13],[-85,12],[-84,11],[-83,10],[-82,9],[-81,8],[-78,8],[-78,9],[-80,8],[-82,8],[-85,10],[-86,13],[-88,15],[-90,15],[-90,18]],
-// Cuba
-[[-85,22],[-82,23],[-80,23],[-75,20],[-75,20],[-76,20],[-80,20],[-83,22],[-85,22]],
-// Hispaniola
-[[-74,20],[-72,19],[-69,19],[-68,18],[-69,18],[-72,18],[-74,20]],
-// Jamaica
-[[-78,18],[-76,18],[-76,17],[-78,17],[-78,18]],
-// ── SOUTH AMERICA ────────────────────────────────────────────────────────────
-[[-80,8],[-78,8],[-76,2],[-75,0],[-75,-3],[-72,-5],[-70,-10],[-72,-14],[-73,-18],[-71,-22],[-70,-26],[-70,-30],[-71,-36],[-72,-40],[-72,-44],[-72,-48],[-70,-52],[-68,-54],[-66,-55],[-64,-55],[-62,-52],[-58,-52],[-53,-34],[-50,-29],[-48,-28],[-44,-23],[-40,-19],[-38,-14],[-35,-9],[-35,-6],[-38,-2],[-40,0],[-44,2],[-50,4],[-52,4],[-58,5],[-60,5],[-63,6],[-67,6],[-68,6],[-72,11],[-76,8],[-80,8]],
-// Trinidad
-[[-62,11],[-61,10],[-61,11],[-62,11]],
-// ── EUROPE ───────────────────────────────────────────────────────────────────
-// Iberian Peninsula (Spain + Portugal)
-[[-9,44],[-6,44],[-2,44],[3,43],[4,42],[3,40],[1,38],[-1,37],[-2,36],[-6,36],[-9,37],[-9,39],[-10,40],[-8,42],[-9,44]],
-// France
-[[3,43],[6,44],[7,44],[8,48],[7,49],[5,49],[3,51],[2,51],[-2,49],[-2,47],[0,45],[2,44],[3,43]],
-// Belgium + Netherlands
-[[3,51],[4,51],[5,53],[7,53],[7,51],[6,50],[3,51]],
-// UK + Great Britain
-[[-5,50],[-3,50],[0,51],[2,52],[1,53],[-1,55],[-2,56],[-3,58],[-5,58],[-6,58],[-5,56],[-4,54],[-3,53],[-3,51],[-5,50]],
-// Scotland / NW
-[[-2,57],[-5,58],[-6,58],[-7,57],[-4,55],[-2,57]],
-// Ireland
-[[-10,52],[-8,52],[-6,52],[-6,54],[-7,55],[-10,54],[-10,52]],
-// Germany
-[[6,51],[8,48],[10,48],[12,48],[14,51],[14,54],[12,55],[10,55],[8,55],[6,53],[6,51]],
-// Austria + Switzerland
-[[8,48],[10,48],[12,48],[14,48],[16,48],[17,48],[17,47],[16,46],[14,46],[10,46],[8,47],[8,48]],
-// Italy
-[[8,44],[10,44],[13,44],[15,41],[16,40],[16,38],[15,37],[16,36],[14,38],[12,42],[10,44],[8,44]],
-// Sardinia
-[[8,39],[9,41],[9,40],[8,39]],
-// Sicily
-[[13,37],[15,37],[15,37],[13,38],[13,37]],
-// Scandinavia (Norway + Sweden + Denmark)
-[[4,58],[5,58],[8,58],[10,56],[14,56],[18,56],[20,60],[24,60],[26,65],[28,70],[26,72],[22,72],[18,70],[14,68],[12,64],[8,62],[4,58]],
-// Finland
-[[20,60],[24,60],[26,65],[28,70],[30,70],[30,64],[28,60],[28,58],[26,58],[24,58],[20,60]],
-// Baltic states (Estonia, Latvia, Lithuania)
-[[22,54],[24,54],[26,56],[28,58],[26,58],[24,58],[22,58],[22,56],[22,54]],
-// Poland
-[[14,54],[18,54],[22,54],[24,54],[24,52],[22,50],[18,50],[14,52],[14,54]],
-// Czech + Slovakia
-[[12,50],[14,50],[18,50],[22,50],[22,48],[18,48],[14,48],[12,50]],
-// Hungary + Romania western
-[[16,48],[20,48],[24,48],[26,46],[24,44],[22,46],[18,46],[16,48]],
-// Romania
-[[22,48],[26,48],[30,46],[30,44],[28,44],[26,44],[24,44],[22,46],[22,48]],
-// Bulgaria + Serbia + N. Macedonia
-[[22,46],[26,44],[28,44],[28,42],[26,42],[24,42],[22,42],[22,44],[22,46]],
-// Greece
-[[22,42],[24,42],[26,42],[26,38],[24,37],[22,37],[20,39],[20,41],[22,42]],
-// Croatia + Bosnia + Slovenia
-[[14,46],[16,46],[18,46],[20,44],[18,42],[16,44],[14,46]],
-// Ukraine + Moldova
-[[22,52],[26,52],[30,52],[36,50],[38,50],[36,48],[34,46],[30,46],[28,48],[24,48],[22,50],[22,52]],
-// Belarus
-[[24,54],[28,54],[32,54],[34,52],[32,50],[28,50],[24,52],[24,54]],
-// European Russia (west)
-[[28,58],[32,58],[38,60],[40,64],[36,68],[30,68],[28,70],[28,66],[28,62],[28,58]],
-// ── AFRICA ───────────────────────────────────────────────────────────────────
-[[-18,16],[-16,14],[-14,12],[-10,8],[-8,6],[-4,4],[0,4],[2,4],[6,4],[8,4],[8,8],[10,12],[14,14],[16,16],[20,16],[24,14],[28,12],[34,12],[38,12],[42,12],[44,12],[48,12],[50,10],[48,8],[44,4],[42,2],[40,0],[38,-2],[36,-4],[34,-6],[32,-10],[30,-14],[28,-20],[26,-28],[22,-34],[18,-34],[16,-30],[14,-26],[12,-20],[10,-14],[8,-8],[6,-2],[4,4],[0,4],[-2,6],[-4,6],[-8,6],[-10,8],[-12,10],[-14,12],[-16,14],[-18,16]],
-// Morocco coast detail
-[[-6,36],[-2,36],[-2,34],[-4,34],[-6,36]],
-// Madagascar
-[[44,-14],[48,-16],[50,-20],[50,-24],[46,-26],[44,-26],[44,-22],[44,-14]],
-// ── MIDDLE EAST ──────────────────────────────────────────────────────────────
-// Turkey
-[[26,42],[30,42],[34,42],[36,42],[40,40],[44,38],[44,36],[40,36],[36,36],[34,36],[30,36],[28,38],[26,40],[26,42]],
-// Arabian Peninsula + Levant + Iraq + Iran
-[[36,36],[40,36],[44,36],[44,38],[48,30],[50,28],[54,24],[56,22],[58,22],[58,18],[54,16],[50,14],[44,12],[42,12],[38,12],[36,14],[34,18],[36,22],[34,26],[36,30],[36,34],[36,36]],
-// Iran + Afghanistan + Pakistan west
-[[44,36],[48,36],[52,36],[60,36],[62,34],[66,34],[66,28],[62,26],[60,22],[58,22],[54,24],[50,28],[48,30],[44,36]],
-// ── CENTRAL ASIA ─────────────────────────────────────────────────────────────
-// Kazakhstan
-[[50,52],[54,52],[58,52],[60,50],[64,46],[68,44],[72,42],[76,44],[80,46],[80,50],[76,54],[72,54],[68,56],[64,56],[60,56],[54,56],[50,56],[48,50],[50,52]],
-// Uzbekistan + Turkmenistan
-[[52,38],[56,38],[60,38],[64,38],[68,38],[68,36],[62,34],[60,34],[56,36],[52,38]],
-// ── RUSSIA ───────────────────────────────────────────────────────────────────
-// Main Russia body
-[[32,68],[36,68],[40,68],[50,68],[60,72],[70,72],[80,72],[90,72],[100,72],[110,72],[120,72],[130,72],[140,72],[150,72],[160,70],[168,68],[170,64],[168,60],[160,56],[152,50],[148,46],[144,44],[140,48],[136,48],[134,46],[132,44],[130,46],[128,50],[124,52],[120,54],[116,54],[112,54],[106,54],[100,54],[96,54],[90,54],[84,54],[80,54],[76,56],[72,58],[68,60],[62,60],[58,60],[54,60],[50,58],[44,58],[40,58],[36,60],[32,62],[30,64],[32,68]],
-// Kamchatka
-[[156,52],[158,54],[160,58],[162,60],[164,62],[166,58],[166,54],[162,50],[156,52]],
-// ── SOUTH ASIA ───────────────────────────────────────────────────────────────
-// India
-[[68,24],[72,22],[76,20],[78,18],[80,14],[78,10],[77,8],[78,8],[80,10],[82,12],[84,14],[86,20],[88,22],[90,22],[92,24],[94,22],[96,22],[94,18],[92,14],[90,12],[88,8],[86,6],[82,10],[80,14],[76,20],[72,22],[68,24],[66,24],[64,24],[62,24],[60,24],[60,28],[64,34],[66,34],[68,36],[72,36],[76,34],[78,30],[80,34],[84,28],[88,26],[92,26],[96,24],[96,20],[92,20],[88,22],[86,20],[84,14],[82,12],[80,10],[78,8],[76,10],[72,18],[68,24]],
-// Sri Lanka
-[[80,10],[82,8],[81,7],[80,8],[80,10]],
-// Bangladesh
-[[88,26],[92,24],[92,22],[90,22],[88,22],[88,26]],
-// Myanmar
-[[92,24],[96,24],[100,20],[100,16],[98,16],[98,22],[96,22],[92,24]],
-// ── SOUTHEAST ASIA ───────────────────────────────────────────────────────────
-// Thailand + Laos + Cambodia + Vietnam
-[[98,22],[100,22],[102,22],[104,22],[106,18],[108,16],[108,12],[106,10],[104,10],[102,4],[100,4],[100,8],[100,12],[100,16],[98,18],[98,22]],
-// Malay Peninsula
-[[100,6],[102,4],[104,2],[104,0],[102,-2],[100,-2],[100,0],[100,4],[100,6]],
-// Sumatra
-[[96,-4],[100,-4],[104,-4],[106,-4],[106,-2],[104,-2],[102,0],[100,2],[98,2],[96,4],[96,0],[96,-4]],
-// Borneo
-[[108,2],[114,4],[116,6],[118,6],[118,4],[116,2],[116,0],[114,-2],[112,-4],[110,-4],[108,-2],[108,2]],
-// Java
-[[106,-6],[108,-7],[112,-8],[116,-8],[118,-8],[114,-8],[110,-8],[106,-8],[106,-6]],
-// Sulawesi
-[[120,2],[122,2],[124,2],[124,-2],[122,-4],[120,-2],[118,-2],[118,0],[120,2]],
-// Philippines (Luzon+Mindanao simplified)
-[[118,18],[120,18],[122,16],[124,14],[126,12],[126,8],[124,8],[122,6],[120,8],[118,10],[118,14],[118,18]],
-// ── EAST ASIA ────────────────────────────────────────────────────────────────
-// China
-[[76,36],[80,40],[84,44],[88,48],[92,48],[96,50],[100,52],[104,52],[108,52],[112,52],[116,52],[120,52],[124,48],[128,44],[130,42],[122,32],[120,24],[116,22],[112,20],[108,20],[104,22],[100,22],[96,24],[92,28],[90,30],[86,34],[82,34],[80,34],[78,30],[76,34],[76,36]],
-// Korean peninsula
-[[124,38],[126,38],[128,36],[130,34],[128,34],[126,34],[124,36],[124,38]],
-// Japan (Honshu + Kyushu + Shikoku)
-[[130,32],[132,34],[134,34],[136,36],[138,36],[140,38],[142,40],[142,42],[140,44],[138,44],[136,44],[132,44],[130,42],[130,38],[130,34],[130,32]],
-// Hokkaido
-[[140,42],[142,44],[144,44],[146,44],[144,44],[142,44],[140,42]],
-// Taiwan
-[[120,22],[122,24],[122,22],[120,22]],
-// ── OCEANIA ──────────────────────────────────────────────────────────────────
-// Australia
-[[114,-22],[118,-20],[122,-18],[126,-16],[130,-14],[132,-12],[136,-12],[136,-16],[138,-16],[140,-18],[144,-18],[148,-20],[150,-22],[152,-24],[154,-26],[152,-30],[150,-32],[152,-34],[150,-36],[148,-38],[146,-38],[142,-38],[138,-36],[136,-34],[130,-34],[120,-34],[116,-32],[114,-28],[114,-24],[114,-22]],
-// Tasmania
-[[144,-40],[146,-42],[148,-44],[146,-44],[144,-42],[144,-40]],
-// New Zealand North Island
-[[174,-36],[178,-38],[178,-40],[176,-42],[174,-42],[172,-40],[174,-37],[174,-36]],
-// New Zealand South Island
-[[168,-44],[172,-44],[172,-46],[170,-48],[168,-46],[166,-46],[168,-44]],
-// New Guinea
-[[132,-2],[136,-4],[140,-4],[144,-6],[146,-6],[148,-6],[144,-8],[140,-8],[136,-6],[132,-4],[132,-2]],
-// ── SMALLER IMPORTANT REGIONS ────────────────────────────────────────────────
-// Iceland
-[[-24,64],[-18,66],[-14,66],[-12,65],[-14,63],[-22,63],[-24,64]],
-// Svalbard
-[[10,76],[14,78],[20,80],[20,78],[16,76],[12,74],[10,76]],
-// Caribbean: Puerto Rico
-[[-67,18],[-66,18],[-66,17],[-67,18]],
-// Cyprus
-[[32,35],[34,35],[34,34],[32,34],[32,35]],
-// Sri Lanka already done
-];
-
-// Pre-process: wrap each polygon as a GeoJSON-like feature for the renderer
-var _geoWorldFeatures = _GEO_LAND.map(function(ring) {
-  return { geometry: { type: 'Polygon', coordinates: [ring] } };
-});
-_geoWorldLoadState = 'ready';
-
-// Convert a GeoJSON geometry + canvas size + pan/zoom into Path2D objects
-function _geoGeomToPaths(geometry, W, H) {
-  var paths = [];
-  function ringToPath(ring) {
-    var p = new Path2D();
-    ring.forEach(function(pt, i) {
-      var xy = _latLonToXY(pt[1], pt[0], W, H);
-      if (i === 0) p.moveTo(xy[0], xy[1]);
-      else         p.lineTo(xy[0], xy[1]);
-    });
-    p.closePath();
-    return p;
-  }
-  if (!geometry) return paths;
-  if (geometry.type === 'Polygon') {
-    geometry.coordinates.forEach(function(ring){ paths.push(ringToPath(ring)); });
-  } else if (geometry.type === 'MultiPolygon') {
-    geometry.coordinates.forEach(function(poly){
-      poly.forEach(function(ring){ paths.push(ringToPath(ring)); });
-    });
-  }
-  return paths;
-}
-
-// No-op loader — data is already embedded
-function _geoLoadWorldMap(callback) {
-  _geoWorldLoadState = 'ready';
-  if (callback) callback();
-}
-
-// ── Map projection: equirectangular with pan/zoom ─────────────────────────────
-function _latLonToXY(lat, lon, W, H) {
-  var baseX = ((lon + 180) / 360) * W;
-  var baseY = ((90 - lat) / 180) * H;
-  // Apply pan and zoom (centered on canvas)
-  var cx = W / 2, cy = H / 2;
-  var x = cx + (baseX - cx + _mapPan.x) * _mapScale;
-  var y = cy + (baseY - cy + _mapPan.y) * _mapScale;
-  return [x, y];
-}
-
-// ── Offscreen map cache builder ───────────────────────────────────────────────
-// Draws the static world map (background + dots + borders) onto an offscreen
-// canvas ONCE per unique W/H/pan/zoom combination. Every live frame just blits
-// this cached image — eliminating the per-frame clip+20k-dots overhead.
-function _buildMapCache(W, H) {
-  var oc  = document.createElement('canvas');
-  oc.width  = W;
-  oc.height = H;
-  var ox  = oc.getContext('2d');
-
-  // ── Background ──────────────────────────────────────────────────────────────
-  var bg = ox.createRadialGradient(W*.5, H*.4, 0, W*.5, H*.4, Math.max(W,H)*.75);
-  bg.addColorStop(0,   '#041628');
-  bg.addColorStop(0.4, '#020d1c');
-  bg.addColorStop(0.8, '#010810');
-  bg.addColorStop(1,   '#000508');
-  ox.fillStyle = bg;
-  ox.fillRect(0, 0, W, H);
-
-  // Ambient glow
-  var ag = ox.createRadialGradient(W*.5, H*.5, 0, W*.5, H*.5, W*.55);
-  ag.addColorStop(0,   'rgba(0,180,220,.07)');
-  ag.addColorStop(0.5, 'rgba(0,120,180,.04)');
-  ag.addColorStop(1,   'rgba(0,0,0,0)');
-  ox.fillStyle = ag;
-  ox.fillRect(0, 0, W, H);
-
-  // Ocean dot grid (very faint)
-  ox.fillStyle = 'rgba(0,180,255,.035)';
-  var odx = W / 96, ody = H / 48;
-  for (var ogx = 0; ogx <= W; ogx += odx) {
-    for (var ogy = 0; ogy <= H; ogy += ody) {
-      ox.beginPath(); ox.arc(ogx, ogy, 0.5, 0, Math.PI*2); ox.fill();
-    }
-  }
-
-  // Grid lines (30°)
-  ox.lineWidth = 0.4; ox.strokeStyle = 'rgba(0,180,255,.06)';
-  for (var lat = -90; lat <= 90; lat += 30) {
-    var gy = _latLonToXY(lat, 0, W, H)[1];
-    ox.beginPath(); ox.moveTo(0, gy); ox.lineTo(W, gy); ox.stroke();
-  }
-  for (var lon = -180; lon <= 180; lon += 30) {
-    var gx = _latLonToXY(0, lon, W, H)[0];
-    ox.beginPath(); ox.moveTo(gx, 0); ox.lineTo(gx, H); ox.stroke();
-  }
-  // Fine grid (10°)
-  ox.strokeStyle = 'rgba(0,150,220,.025)'; ox.lineWidth = 0.3;
-  for (var lat2 = -90; lat2 <= 90; lat2 += 10) {
-    var gy2 = _latLonToXY(lat2, 0, W, H)[1];
-    ox.beginPath(); ox.moveTo(0, gy2); ox.lineTo(W, gy2); ox.stroke();
-  }
-  for (var lon2 = -180; lon2 <= 180; lon2 += 10) {
-    var gx2 = _latLonToXY(0, lon2, W, H)[0];
-    ox.beginPath(); ox.moveTo(gx2, 0); ox.lineTo(gx2, H); ox.stroke();
-  }
-
-  if (_geoWorldFeatures && _geoWorldFeatures.length > 0) {
-    // Build all paths once
-    var allPaths = [];
-    _geoWorldFeatures.forEach(function(feat) {
-      _geoGeomToPaths(feat.geometry, W, H).forEach(function(p){ allPaths.push(p); });
-    });
-
-    // Build compound land path for clipping
-    var landPath = new Path2D();
-    allPaths.forEach(function(p){ landPath.addPath(p); });
-
-    // Land fill
-    ox.save();
-    ox.clip(landPath);
-    var fg = ox.createLinearGradient(0, 0, W, H);
-    fg.addColorStop(0,   'rgba(0,180,220,.05)');
-    fg.addColorStop(0.5, 'rgba(0,210,240,.07)');
-    fg.addColorStop(1,   'rgba(0,160,200,.04)');
-    ox.fillStyle = fg;
-    ox.fillRect(0, 0, W, H);
-    ox.restore();
-
-    // Glow border
-    ox.save();
-    ox.shadowColor = 'rgba(0,220,255,0.35)';
-    ox.shadowBlur  = 4;
-    ox.strokeStyle = 'rgba(0,200,255,.30)';
-    ox.lineWidth   = 0.7;
-    allPaths.forEach(function(p){ ox.stroke(p); });
-    ox.restore();
-
-    // Dense dot grid clipped to land — drawn ONCE here, never repeated per frame
-    ox.save();
-    ox.clip(landPath);
-    var dsx = Math.max(3.5, W / 180);
-    var dsy = Math.max(3.5, H / 90);
-    var dotR = Math.max(1.0, dsx * 0.26);
-    for (var dx = dsx * .5; dx <= W; dx += dsx) {
-      for (var dy = dsy * .5; dy <= H; dy += dsy) {
-        var vary = 0.55 + 0.45 * Math.abs(Math.sin(dx * 0.03 + dy * 0.05));
-        ox.beginPath();
-        ox.arc(dx, dy, dotR, 0, Math.PI*2);
-        ox.fillStyle = 'rgba(0,' + Math.round(185 + vary*40) + ',' + Math.round(215 + vary*35) + ',' + (0.48 + vary*0.30).toFixed(2) + ')';
-        ox.fill();
-      }
-    }
-    ox.restore();
-
-    // Crisp border on top
-    ox.strokeStyle = 'rgba(120,240,255,.70)';
-    ox.lineWidth   = 0.5;
-    allPaths.forEach(function(p){ ox.stroke(p); });
-  }
-
-  return oc;
-}
-
-// ── Spam-free _initMap: only initialise when the tab is actually visible ───────
-var _mapInitPending = false;   // true if we're waiting for tab to become visible
 
 function _geoGlobeSetStatus(message) {
   var el = document.getElementById('geo-globe-status');
@@ -4292,7 +3930,7 @@ function _geoGlobeRefresh() {
   _geoGlobeInstance.arcsData(_geoShowLines ? arcs : []);
   _geoGlobeSetStatus(_geoGlobeReady
     ? (points.length ? '3D Earth active · live GeoIP points' : '3D Earth active · waiting for public GeoIP records')
-    : '2D fallback active · WebGL globe unavailable');
+    : '3D globe is not currently available');
 }
 
 function _geoGlobeCreate() {
@@ -4358,7 +3996,7 @@ function _geoGlobeCreate() {
     return true;
   } catch (err) {
     console.error('[GeoIntel] 3D globe initialization failed:', err);
-    _geoGlobeSetStatus('3D renderer unavailable · using 2D map fallback');
+    _geoGlobeSetStatus('3D globe initialization failed');
     return false;
   }
 }
@@ -4377,12 +4015,12 @@ function _geoGlobeInit() {
   script.async = true;
   script.onload = function() {
     _geoGlobeLoading = false;
-    if (!_geoGlobeCreate()) _geoGlobeSetStatus('3D globe could not start · using 2D map');
+    if (!_geoGlobeCreate()) _geoGlobeSetStatus('3D globe could not start');
   };
   script.onerror = function() {
     _geoGlobeLoading = false;
-    _geoGlobeSetStatus('WebGL library unavailable · 2D map fallback active');
-    console.warn('[GeoIntel] Globe library failed to load; retaining canvas map.');
+    _geoGlobeSetStatus('3D globe library unavailable');
+    console.warn('[GeoIntel] Globe library failed to load.');
   };
   document.head.appendChild(script);
 }
@@ -4394,112 +4032,13 @@ function geoGlobeToggleRotate() {
   if (btn) btn.textContent = _geoGlobeRotate ? 'Ⅱ Pause rotation' : '▶ Resume rotation';
 }
 
-function _initMap() {
-  var wrap = document.getElementById('geoMapWrap');
-  if (!wrap) return;
-
-  var W = wrap.clientWidth;
-  var H = wrap.clientHeight;
-
-  // Tab is hidden (display:none gives 0×0) — set a pending flag and wait.
-  // We do NOT log here to avoid console spam; the flag is cleared by showTab.
-  if (!W || !H) {
-    _mapInitPending = true;
-    return;
-  }
-
-  _mapInitPending = false;
-
-  _mapCanvas = document.getElementById('geoMapCanvas');
-  if (!_mapCanvas) return;
-
-  _mapCanvas.width  = W;
-  _mapCanvas.height = H;
-  _mapCtx = _mapCanvas.getContext('2d');
-
-  _mapCanvas.addEventListener('mousemove', _mapOnMouseMove);
-  _mapCanvas.addEventListener('mouseleave', function() {
-    var tt = document.getElementById('geoMapTooltip');
-    if (tt) tt.classList.remove('show');
-  });
-  _mapCanvas.addEventListener('click', _mapOnClick);
-
-  window.addEventListener('resize', function() {
-    if (!_mapCanvas || !wrap) return;
-    _mapCanvas.width  = wrap.clientWidth || _mapCanvas.width;
-    _mapCanvas.height = wrap.clientHeight || _mapCanvas.height;
-    _mapOffscreen = null; _mapCacheKey = '';  // force cache rebuild at new size
-  });
-
-  // Load real world map (Natural Earth TopoJSON) then redraw
-  _geoLoadWorldMap(function() {
-    _geoMapDraw();
-    console.log('[GeoIntel] World map data', _geoWorldLoadState);
-  });
-
-  // Initial static draw (shows "loading…" until data arrives)
-  _geoMapDraw();
-  _mapStartIdleTimer();
-  _geoGlobeInit();
-  console.log('[GeoIntel] Map initialised', W, '×', H);
-}
-
-// Exposed publicly so showTab('geo') can trigger init/resize ONCE per tab open.
-// All _flush_geo / geoMapRender calls MUST NOT call _geoInitMap.
+// Public initializer used by Overview and the Python GeoIP bridge.
 window._geoInitMap = function() {
   _geoGlobeInit();
-  if (_mapCanvas) {
-    // Already running — just resize if layout changed
-    var wrap = document.getElementById('geoMapWrap');
-    if (wrap && wrap.clientWidth && wrap.clientHeight) {
-      _mapCanvas.width  = wrap.clientWidth;
-      _mapCanvas.height = wrap.clientHeight;
-    }
-    _geoGlobeRefresh();
-    return;
-  }
-  // If a previous attempt was blocked (tab was hidden), retry now
-  _initMap();
+  _geoGlobeRefresh();
 };
 
-// Stable render loop: only run RAF when lines/particles are active (animating).
-// When idle (no attack lines shown) we use a low-frequency interval so markers
-// stay rock-solid without continuous RAF jitter.
-var _mapLastDrawTime = 0;
-var _mapIdleTimer    = null;
-
-function _mapRenderLoop() {
-  // Only keep RAF alive while animated particles need advancing
-  if (_geoShowLines && _mapAnimParticles.length > 0) {
-    _mapAnimId = requestAnimationFrame(_mapRenderLoop);
-    var now = performance.now();
-    if (now - _mapLastDrawTime >= 33) {   // ~30 fps cap — no faster than needed
-      _mapLastDrawTime = now;
-      _updateParticles();
-      _geoMapDraw();
-    }
-  } else {
-    // No animation needed — stop RAF, switch to idle timer
-    _mapAnimId = null;
-    _mapStartIdleTimer();
-  }
-}
-
-function _mapStartIdleTimer() {
-  if (_mapIdleTimer) return;
-  _mapIdleTimer = setInterval(function() {
-    if (_geoShowLines && _mapAnimParticles.length > 0) {
-      clearInterval(_mapIdleTimer);
-      _mapIdleTimer = null;
-      if (!_mapAnimId) _mapRenderLoop();
-    } else {
-      _geoMapDraw();   // scan line redraws at 2fps when idle — cheap blit only
-    }
-  }, 500);
-}
-
 function geoMapReset() {
-  _mapPan = {x:0, y:0}; _mapScale = 1; _mapOffscreen = null; _mapCacheKey = '';
   if (_geoGlobeInstance) _geoGlobeInstance.pointOfView({lat:22,lng:15,altitude:2.15}, 700);
 }
 
@@ -4508,298 +4047,12 @@ function geoMapToggleLines() {
   var btn = document.getElementById('geoMapLinesBtn');
   if (btn) btn.textContent = _geoShowLines ? 'Hide attack paths' : 'Show attack paths';
   _geoGlobeRefresh();
-  if (!_geoShowLines) {
-    // Purge all particles so the map returns to a clean static state
-    _mapAnimParticles = [];
-    if (_mapAnimId) { cancelAnimationFrame(_mapAnimId); _mapAnimId = null; }
-    _geoMapDraw();          // immediate clean redraw
-    _mapStartIdleTimer();   // switch to idle mode
-  } else {
-    // Re-spawn particles now that lines are re-enabled
-    geoMapRender();
-  }
 }
 
-var _mapLastRenderCall = 0;
-var _mapRenderPending  = false;
-
+// Keep the data-ingest API name; it now refreshes the 3D globe only.
 function geoMapRender() {
-  // Throttle: collapse rapid successive calls (e.g. bulk data flush) into one
-  var now = Date.now();
-  if (now - _mapLastRenderCall < 200) {
-    if (!_mapRenderPending) {
-      _mapRenderPending = true;
-      setTimeout(function() { _mapRenderPending = false; geoMapRender(); }, 220);
-    }
-    return;
-  }
-  _mapLastRenderCall = now;
-  try {
-    if (!_geoShowLines) return;
-    var rows = _geoAllRows.filter(function(r){ return r.latitude && r.longitude && !r.is_private && (r.attack_count||0) > 0; });
-    rows.forEach(function(r) {
-      // Only spawn ONE particle per unique IP — no random re-spawning
-      var already = _mapAnimParticles.some(function(p){ return p.ip === r.ip; });
-      if (already) return;
-      // Deterministic start progress derived from IP string (no Math.random)
-      var ipHash = r.ip.split('').reduce(function(acc,c){ return acc + c.charCodeAt(0); }, 0);
-      _mapAnimParticles.push({
-        ip:       r.ip,
-        lat:      r.latitude,
-        lon:      r.longitude,
-        progress: (ipHash % 100) / 100,   // 0.00 – 0.99, stable across renders
-        speed:    0.003,                   // uniform speed — no random drift
-        col:      _scoreColor(r.threat_score),
-        size:     Math.min(6, 2 + (r.attack_count||1) / 5),
-      });
-      if (_mapAnimParticles.length > 80) _mapAnimParticles.shift();
-    });
-    // Kick the render loop back into RAF mode if it went idle
-    if (_mapAnimParticles.length > 0 && !_mapAnimId) {
-      if (_mapIdleTimer) { clearInterval(_mapIdleTimer); _mapIdleTimer = null; }
-      _mapRenderLoop();
-    }
-  } catch(err) {
-    console.error('[GeoIntel] geoMapRender error:', err.message);
-  }
-}
-function _updateParticles() {
-  _mapAnimParticles.forEach(function(p) {
-    p.progress += p.speed;          // uniform speed, no jitter
-    if (p.progress >= 1) p.progress = 0;  // clean loop, no random reset
-  });
-}
-
-function _geoMapDraw() {
-  if (!_mapCtx || !_mapCanvas) return;
-  var W = _mapCanvas.width, H = _mapCanvas.height;
-  var ctx = _mapCtx;
-
-  ctx.clearRect(0, 0, W, H);
-
-  // ── Static map: use cached offscreen image, rebuild only when W/H/pan/zoom changes
-  var cacheKey = W + '|' + H + '|' + _mapPan.x.toFixed(1) + '|' + _mapPan.y.toFixed(1) + '|' + _mapScale.toFixed(3);
-  if (!_mapOffscreen || _mapCacheKey !== cacheKey) {
-    _mapOffscreen = _buildMapCache(W, H);
-    _mapCacheKey  = cacheKey;
-  }
-  ctx.drawImage(_mapOffscreen, 0, 0);
-
-  // ── Scanning line (only dynamic element of the base map) ─────────────────────
-  var scanY = ((Date.now() / 8000) % 1) * H;
-  var scanGrad = ctx.createLinearGradient(0, scanY - 60, 0, scanY + 4);
-  scanGrad.addColorStop(0,   'rgba(0,220,255,0)');
-  scanGrad.addColorStop(0.7, 'rgba(0,220,255,.04)');
-  scanGrad.addColorStop(1,   'rgba(0,220,255,.12)');
-  ctx.fillStyle = scanGrad;
-  ctx.fillRect(0, scanY - 60, W, 64);
-
-  // Attack lines (animated) — neon curved lines like sample image
-  if (_geoShowLines) {
-    var rows = _geoAllRows.filter(function(r){ return r.latitude && r.longitude && !r.is_private && (r.attack_count||0) > 0; });
-    var homeX = W * 0.5, homeY = H * 0.35;
-
-    // Neon line palette matching sample image (cyan, magenta, purple, blue)
-    var neonPalette = ['rgba(0,230,255,.55)', 'rgba(220,60,255,.55)', 'rgba(100,100,255,.55)', 'rgba(255,60,180,.55)', 'rgba(0,200,180,.55)'];
-
-    rows.slice(0, 50).forEach(function(r, idx) {
-      var src  = _latLonToXY(r.latitude, r.longitude, W, H);
-      var neon = neonPalette[idx % neonPalette.length];
-      var arc  = Math.min(H * 0.35, Math.abs(src[0] - homeX) * 0.35 + 20);
-
-      // Glow pass
-      ctx.save();
-      ctx.shadowColor = neon.replace('.55)', '.9)');
-      ctx.shadowBlur  = 8;
-      ctx.beginPath();
-      ctx.strokeStyle = neon;
-      ctx.lineWidth   = 1.2;
-      ctx.moveTo(src[0], src[1]);
-      ctx.bezierCurveTo(
-        src[0], src[1] - arc,
-        homeX,  homeY  - arc,
-        homeX,  homeY
-      );
-      ctx.stroke();
-      ctx.restore();
-    });
-
-    // Animated particles along lines
-    _mapAnimParticles.forEach(function(p) {
-      var src  = _latLonToXY(p.lat, p.lon, W, H);
-      var t    = p.progress;
-      var arc2 = Math.min(H * 0.35, Math.abs(src[0] - homeX) * 0.35 + 20);
-      var cp1x = src[0],  cp1y = src[1] - arc2;
-      var cp2x = homeX,   cp2y = homeY  - arc2;
-      var bx = Math.pow(1-t,3)*src[0] + 3*Math.pow(1-t,2)*t*cp1x + 3*(1-t)*t*t*cp2x + t*t*t*homeX;
-      var by = Math.pow(1-t,3)*src[1] + 3*Math.pow(1-t,2)*t*cp1y + 3*(1-t)*t*t*cp2y + t*t*t*homeY;
-      ctx.save();
-      ctx.shadowColor = p.col;
-      ctx.shadowBlur  = 6;
-      ctx.beginPath();
-      ctx.arc(bx, by, 2.5, 0, Math.PI*2);
-      ctx.fillStyle = p.col;
-      ctx.fill();
-      ctx.restore();
-    });
-  }
-
-  // ── IP markers — teardrop pin style matching sample cyber map ────────────────
-  // Helper: draw a teardrop pin at (cx, cy) with given color and size
-  function _drawPin(cx, cy, col, pinH) {
-    var r   = pinH * 0.38;            // circle radius (head of pin)
-    var tip = cy + pinH * 0.62;       // pointy bottom tip
-
-    // Outer glow
-    ctx.save();
-    ctx.shadowColor = col;
-    ctx.shadowBlur  = 10;
-
-    // Filled teardrop body
-    ctx.beginPath();
-    // Rounded top circle centre at (cx, cy - r*0.1)
-    var topY = cy - r * 0.05;
-    ctx.arc(cx, topY, r, Math.PI * 0.15, Math.PI * 0.85, true);  // top arc
-    ctx.lineTo(cx, tip);                                             // left side to tip
-    ctx.arc(cx, topY, r, Math.PI * 0.15, Math.PI * 0.85, false);  // close via right arc — this is wrong; use simpler approach
-    ctx.restore();
-
-    // Simpler clean teardrop
-    ctx.save();
-    ctx.shadowColor = col;
-    ctx.shadowBlur  = 12;
-    ctx.beginPath();
-    var angle;
-    for (var a = 0; a <= Math.PI * 2; a += 0.05) {
-      var px2 = cx + r * Math.sin(a);
-      var py2 = topY - r * Math.cos(a);
-      if (a === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
-    }
-    ctx.closePath();
-    ctx.fillStyle = col;
-    ctx.globalAlpha = 0.25;
-    ctx.fill();
-
-    // Pin circle (bright)
-    ctx.globalAlpha = 1;
-    ctx.beginPath();
-    ctx.arc(cx, topY, r, 0, Math.PI * 2);
-    ctx.fillStyle = col;
-    ctx.fill();
-
-    // White inner dot (like sample image)
-    ctx.beginPath();
-    ctx.arc(cx, topY, r * 0.35, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,.9)';
-    ctx.fill();
-
-    // Teardrop stem / pointer
-    ctx.beginPath();
-    ctx.moveTo(cx - r * 0.55, topY + r * 0.5);
-    ctx.lineTo(cx, tip);
-    ctx.lineTo(cx + r * 0.55, topY + r * 0.5);
-    ctx.fillStyle = col;
-    ctx.fill();
-
-    // Ripple ring animation (pulsing circle beneath pin)
-    var rippleR = r * (1.8 + 0.6 * Math.abs(Math.sin(Date.now() / 600 + cx)));
-    ctx.beginPath();
-    ctx.arc(cx, topY, rippleR, 0, Math.PI * 2);
-    ctx.strokeStyle = col;
-    ctx.lineWidth   = 0.8;
-    ctx.globalAlpha = 0.35 * (1 - (rippleR - r * 1.8) / (r * 0.6));
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  var pinRows = _geoAllRows;
-  pinRows.forEach(function(r) {
-    if (!r.latitude || !r.longitude) return;
-    var xy  = _latLonToXY(Number(r.latitude), Number(r.longitude), W, H);
-    // Pin color: TOR=purple, cloud=blue, high-threat=red/magenta, else cyan
-    var col = r.is_tor           ? '#b060ff'
-            : r.cloud_provider   ? '#4d9fff'
-            : (r.threat_score||0) > 70 ? '#ff4d6d'
-            : (r.threat_score||0) > 40 ? '#ff9d00'
-            : '#00e5ff';
-    var pinH = Math.max(14, Math.min(24, 14 + (r.attack_count||0) / 5));
-    _drawPin(xy[0], xy[1], col, pinH);
-  });
-
-  // Selected IP highlight — bright white ring around pin
-  if (_geoSelectedIP) {
-    var sel = _geoAllRows.find(function(r){ return r.ip === _geoSelectedIP; });
-    if (sel && sel.latitude && sel.longitude) {
-      var xy = _latLonToXY(sel.latitude, sel.longitude, W, H);
-      ctx.save();
-      ctx.shadowColor = '#ffffff';
-      ctx.shadowBlur  = 16;
-      ctx.beginPath();
-      ctx.arc(xy[0], xy[1] - 5, 13, 0, Math.PI*2);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-}
-
-function _mapOnMouseMove(e) {
-  if (!_mapCanvas) return;
-  var rect = _mapCanvas.getBoundingClientRect();
-  var mx = e.clientX - rect.left;
-  var my = e.clientY - rect.top;
-  var W  = _mapCanvas.width, H = _mapCanvas.height;
-
-  // Find closest IP marker
-  var closest = null, minDist = 18;
-  _geoAllRows.forEach(function(r) {
-    if (!r.latitude || !r.longitude) return;
-    var xy = _latLonToXY(r.latitude, r.longitude, W, H);
-    var d  = Math.sqrt(Math.pow(xy[0]-mx,2) + Math.pow(xy[1]-my,2));
-    if (d < minDist) { minDist = d; closest = r; }
-  });
-
-  var tt = document.getElementById('geoMapTooltip');
-  if (!tt) return;
-  if (closest) {
-    var flag = closest.country && closest.country.length === 2
-      ? '<img src="https://flagcdn.com/16x12/' + closest.country.toLowerCase() + '.png" style="vertical-align:middle;margin-right:4px">'
-      : '';
-    tt.innerHTML =
-      '<div style="font-weight:700;color:var(--danger);margin-bottom:4px">' + closest.ip + '</div>' +
-      '<div style="color:var(--muted);margin-bottom:3px">' + flag + (closest.country_name||closest.country||'—') + (closest.city ? ' · ' + closest.city : '') + '</div>' +
-      '<div>Threat: <span style="color:' + _scoreColor(closest.threat_score) + ';font-weight:700">' + (closest.threat_score!=null?Number(closest.threat_score).toFixed(1):'—') + '</span></div>' +
-      '<div>Attacks: <span style="color:var(--danger)">' + (closest.attack_count||0) + '</span></div>';
-    var tx = mx + 14, ty = my + 14;
-    if (tx + 180 > W) tx = mx - 190;
-    if (ty + 100 > H) ty = my - 110;
-    tt.style.left = tx + 'px';
-    tt.style.top  = ty + 'px';
-    tt.classList.add('show');
-    _mapCanvas.style.cursor = 'pointer';
-  } else {
-    tt.classList.remove('show');
-    _mapCanvas.style.cursor = 'default';
-  }
-}
-
-function _mapOnClick(e) {
-  if (!_mapCanvas) return;
-  var rect = _mapCanvas.getBoundingClientRect();
-  var mx = e.clientX - rect.left;
-  var my = e.clientY - rect.top;
-  var W  = _mapCanvas.width, H = _mapCanvas.height;
-
-  var closest = null, minDist = 18;
-  _geoAllRows.forEach(function(r) {
-    if (!r.latitude || !r.longitude) return;
-    var xy = _latLonToXY(r.latitude, r.longitude, W, H);
-    var d  = Math.sqrt(Math.pow(xy[0]-mx,2) + Math.pow(xy[1]-my,2));
-    if (d < minDist) { minDist = d; closest = r; }
-  });
-  if (closest) openGeoPanel(closest.ip);
+  _geoGlobeInit();
+  _geoGlobeRefresh();
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
