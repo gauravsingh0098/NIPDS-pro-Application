@@ -212,16 +212,16 @@ Sentinel AI uses the local Ollama HTTP API; no Python Ollama SDK or cloud API ke
 
 ### Step 4 — Find Your Network Interface
 
-Run the helper script to identify your correct interface name:
+Use the operating-system interface list, then select the matching interface in the IPDS Pro toolbar:
 
 ```bash
 # Windows
-python find_interface.py
+Get-NetAdapter
 
 # Linux
 ip a
 # or
-ifconfig
+ip -br addr
 ```
 
 Common interface names:
@@ -267,7 +267,7 @@ Download the **MaxMind DB binary** format (`.mmdb`) for both.
 Create a `geoip/` folder inside your project directory and place both `.mmdb` files there:
 
 ```
-ipds_tool/
+NIPDS-pro-Application/
 └── geoip/
     ├── GeoLite2-City.mmdb
     └── GeoLite2-ASN.mmdb
@@ -277,7 +277,7 @@ ipds_tool/
 
 ### Step 5 — Verify Setup
 
-When you launch IPDS Pro, the GeoIP Intelligence section inside **Overview** populates with country data, cloud/TOR analytics, IP attribution, and the interactive 3D Earth globe. If the tab is empty, see [Troubleshooting](#-troubleshooting).
+When you launch IPDS Pro, the GeoIP Intelligence section inside **Overview** populates with country data, cloud/TOR analytics, IP attribution, and the interactive 3D Earth globe. If the section is empty, see [Troubleshooting](#-troubleshooting).
 
 ---
 
@@ -288,7 +288,7 @@ When you launch IPDS Pro, the GeoIP Intelligence section inside **Overview** pop
 ### Windows — Run as Administrator
 
 ```bat
-python main.py
+python app.py
 ```
 
 > Right-click your terminal and select **"Run as Administrator"** before executing.
@@ -296,7 +296,7 @@ python main.py
 ### Linux / macOS — Run as Root
 
 ```bash
-sudo python3 main.py
+sudo python3 app.py
 ```
 
 > On Linux, you can alternatively grant Scapy capabilities to avoid full root:
@@ -418,24 +418,13 @@ All data is persisted in a **SQLite** database located at `logs/ipds.db`. SQLite
 |---|---|
 | `packets` | Every captured packet (timestamp, IPs, protocol, ports, payload, matched SID) |
 | `alerts` | Every signature match with `threat_score` and `correlation` columns |
-| `blocked_ips` | All blocked IPs with reason, timestamp, and block type |
+| `blocked` | All blocked IPs with reason, timestamp, and block type |
 | `geo_events` | Per-alert geo event log (coordinates, country, ASN, threat type) |
 | `geo_ip_stats` | Live per-IP attribution record (one row per unique IP, upserted every 5 seconds) |
 
-### Key Columns Added by Migration
+### Schema Initialization
 
-The `db_migration.sql` file patches existing tables and creates new ones safely (all statements use `IF NOT EXISTS` / `ALTER TABLE` guards — safe to re-run):
-
-- **`alerts.threat_score`** — integer 0–100, the IP's threat score at alert time
-- **`alerts.correlation`** — text tag if this alert was part of a multi-vector correlation event
-
-### Running the Migration Manually
-
-The migration runs automatically on app startup. To run it manually:
-
-```bash
-sqlite3 logs/ipds.db < db_migration.sql
-```
+The application creates its SQLite tables and indexes automatically when it starts. It also checks the existing `alerts` table and adds missing `threat_score` and `correlation` columns. There is no separate `db_migration.sql` file in this repository.
 
 ---
 
