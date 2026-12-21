@@ -180,7 +180,7 @@ Scapy requires **Npcap** for raw packet capture on Windows. WinPcap will **not**
 ### Step 3 — Python Dependencies
 
 ```bash
-cd ipds_tool
+cd NIPDS-pro-Application
 pip install -r requirements.txt
 ```
 
@@ -190,16 +190,23 @@ On some Linux systems where pip is managed by the OS:
 pip install -r requirements.txt --break-system-packages
 ```
 
-**Key dependencies include:**
+**Required packages** (installed by `requirements.txt`):
 
 | Package | Purpose |
 |---|---|
 | `scapy` | Packet capture and dissection |
 | `PyQt6` | Desktop GUI framework |
 | `PyQt6-WebEngine` | Embedded browser for the HTML dashboard |
+**Optional packages** (install only for the corresponding feature):
+
+| Package | Purpose |
+|---|---|
 | `geoip2` | MaxMind GeoLite2 database reader |
-| `requests` | TOR exit node list download |
-| `psutil` | System resource monitoring |
+| `requests` | Refresh TOR exit-node intelligence |
+| `psutil` | CPU and memory telemetry |
+| `GPUtil` / `nvidia-ml-py` | Optional NVIDIA GPU telemetry |
+
+Sentinel AI uses the local Ollama HTTP API; no Python Ollama SDK or cloud API key is required. See [SENTINEL_UPGRADE.md](SENTINEL_UPGRADE.md).
 
 ---
 
@@ -270,7 +277,7 @@ ipds_tool/
 
 ### Step 5 — Verify Setup
 
-When you launch IPDS Pro, the Geo Intelligence tab will populate with country data, cloud badges, TOR flags, and the threat map. If the tab is empty, see [Troubleshooting](#-troubleshooting).
+When you launch IPDS Pro, the GeoIP Intelligence section inside **Overview** populates with country data, cloud/TOR analytics, IP attribution, and the interactive 3D Earth globe. If the tab is empty, see [Troubleshooting](#-troubleshooting).
 
 ---
 
@@ -512,29 +519,25 @@ The EVE JSONL format is directly ingestible by:
 ## 📁 File Structure
 
 ```
-ipds_tool/
+NIPDS-pro-Application/
 │
-├── main.py                    ← Original IPDS application (legacy / reference)
-├── app.py                     ← IPDS Pro — upgraded main application (use this)
-├── geo_intelligence.py        ← Geo Intelligence & IP Attribution Engine
-├── find_interface.py          ← Helper: lists all network interfaces with IPs
-├── db_migration.sql           ← Database schema migration (auto-run on startup)
-├── dashboard.html             ← HTML/JS dashboard (loaded by embedded WebEngine)
+├── app.py                     ← PyQt6 application, capture, detection and response
+├── dashboard.html             ← Embedded SOC dashboard (GeoIP is inside Overview)
+├── signatures_improved.py     ← Signature engine and per-IP threat scoring
+├── geo_intelligence.py        ← GeoIP lookup, tracking and persistence
+├── sentinel_agents.py         ← Local Ollama investigation pipeline
+├── sentinel_behavior.py       ← Bounded deterministic traffic-behaviour alerts
+├── sentinel_suricata.py       ← Read-only Suricata EVE ingestion
+├── sentinel_settings.py       ← Validated local Sentinel policy settings
+├── sentinel_controls.js       ← Sentinel settings UI
+├── sentinel_soc.js            ← SOC command center and investigation stream
+├── requirements.txt           ← Required Python packages
+├── SENTINEL_UPGRADE.md        ← Sentinel architecture and setup notes
+├── tests/                     ← Unit tests for Sentinel modules
+├── .github/workflows/         ← Python, JavaScript and unit-test CI
 │
-├── geoip/                     ← MaxMind GeoLite2 databases (you provide these)
-│   ├── GeoLite2-City.mmdb
-│   └── GeoLite2-ASN.mmdb
-│
-├── logs/                      ← All runtime output (auto-created on first run)
-│   ├── ipds.log               ← Human-readable rotating text log
-│   ├── ipds_structured.jsonl  ← JSON structured log (WARNING+ events)
-│   ├── ipds_eve.jsonl         ← Suricata EVE-compatible JSONL (SIEM-ready)
-│   ├── ipds.db                ← SQLite database (all data)
-│   ├── ipds.db-wal            ← SQLite WAL file (active during writes)
-│   └── ipds.db-shm            ← SQLite shared memory index
-│
-├── requirements.txt           ← Python dependencies
-└── README.md                  ← This file
+├── geoip/                     ← Local MaxMind .mmdb files (ignored by Git)
+└── logs/                      ← Local runtime logs and SQLite database (ignored by Git)
 ```
 
 ---
@@ -753,7 +756,7 @@ sudo pip3 install scapy
   ┌───────────────────────────────────────────────────┐
   │              Live Dashboard (PyQt6 + WebEngine)    │
   │                                                   │
-  │  Overview │ Live Traffic │ Alerts │ Geo Map       │
+  │  Overview (GeoIP 3D globe) │ Live Traffic │ Alerts│
   │  Blocked IPs │ Signatures │ Logs │ Threat Scores │
   │  Correlations                                     │
   └───────────────────────────────────────────────────┘
@@ -778,13 +781,13 @@ sudo pip3 install scapy
 
 | Feature | Description |
 |---|---|
-| **AI/ML Threat Detection** | Anomaly detection model trained on baseline traffic to catch zero-day patterns that signature rules miss |
+| **AI-assisted containment** | Add independently validated, policy-gated response orchestration with allowlists, rollback and verification before any AI-directed system action |
 | **Remote Sensor Network** | Lightweight sensor agents that forward packets to a central IPDS Pro instance for multi-site monitoring |
 | **PCAP Export** | Export captured sessions as `.pcap` files for replay in Wireshark or offline forensics |
 | **Threat Feed Integration** | Pull live threat intelligence from AbuseIPDB, AlienVault OTX, or Shodan to enrich alerts |
 | **SOC Integration** | Native webhook/API output for TheHive, PagerDuty, Slack, or Microsoft Teams alerting |
 | **Active Directory Correlation** | Map source IPs to AD user accounts for insider threat detection |
-| **Dashboard Dark/Light Themes** | User-selectable UI theme with persistent preferences |
+| **Advanced response governance** | Auditable approval workflows and verified recovery orchestration for high-impact response actions |
 | **PCAP Replay Mode** | Load an existing `.pcap` file and run it through the detection engine offline |
 | **REST API** | Expose alerts, blocked IPs, and metrics via a local REST API for external tool integration |
 | **Email / SMS Alerts** | Real-time notification delivery for `HIGH` and `CRITICAL` severity events |
