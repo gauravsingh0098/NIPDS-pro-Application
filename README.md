@@ -424,7 +424,7 @@ All data is persisted in a **SQLite** database located at `logs/ipds.db`. SQLite
 
 ### Schema Initialization
 
-The application creates its SQLite tables and indexes automatically when it starts. It also checks the existing `alerts` table and adds missing `threat_score` and `correlation` columns. There is no separate `db_migration.sql` file in this repository.
+The application creates its SQLite tables and indexes automatically when it starts. It also checks the existing `alerts` table and adds missing `threat_score` and `correlation` columns. Schema changes are applied by the application during startup; no standalone SQL migration script is required.
 
 ---
 
