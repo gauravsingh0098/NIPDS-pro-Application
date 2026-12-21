@@ -414,27 +414,7 @@ body::before, body::after {
 .flow-leg-item { display:flex; align-items:center; gap:6px; font-size:.7rem; color:var(--muted); }
 .flow-leg-dot { width:10px; height:10px; border-radius:50%; }
 
-/* ══ GEO INTELLIGENCE TAB ══ */
-block below.                     ║
-║                                                                              ║
-║  2. REPLACE the existing <div id="tab-geo"> HTML block (~lines 2277–2361)   ║
-║     with the <div id="tab-geo"> block below.                                ║
-║                                                                              ║
-║  3. REPLACE the existing geo <script> block (~lines 2363–2601) with the     ║
-║     <script id="geo-intel-script"> block below.                             ║
-║                                                                              ║
-║  4. The Python bridge API remains IDENTICAL — no changes to geo_intel.py    ║
-║     or app.py needed. window.ingestGeoData(data) still works as before.     ║
-║                                                                              ║
-║  5. QWebEngineView compatibility: All dropdowns use the existing             ║
-║     .custom-select pattern. No OS-native popups used. Canvas-based map      ║
-║     uses requestAnimationFrame. No iframe or WebGL required.                ║
-╚══════════════════════════════════════════════════════════════════════════════╝
--->
 
-<!-- ═══════════════════════════════════════════════════════════════════════════
-     STEP 1 — CSS: Replace existing .geo-* CSS block in dashboard.html        
-     ═══════════════════════════════════════════════════════════════════════ -->
 <style id="geo-intel-styles">
 /* ── Geo Intelligence — Complete Style System ─────────────────────────────── */
 
@@ -3033,13 +3013,11 @@ window.onload = () => {
 <!-- Row hover tooltip -->
 <div class="geo-row-tooltip" id="geoRowTooltip"></div>
 
-<!-- ══════ MAIN GEO TAB ══════ -->
 
 
 
-<!-- ═══════════════════════════════════════════════════════════════════════════
-     STEP 3 — JavaScript: Replace existing geo <script> block               
-     ═══════════════════════════════════════════════════════════════════════ -->
+
+
 <script id="geo-intel-script">
 // ════════════════════════════════════════════════════════════════════════════
 // ██  GEO INTELLIGENCE ENGINE — IPDS Pro v2
@@ -4090,9 +4068,7 @@ function _esc(s) {
 }
 
 // ── Startup ───────────────────────────────────────────────────────────────────
-// NOTE: Do NOT call _initMap() here at script-parse / DOMContentLoaded time.
-// The geo tab starts hidden (display:none) so clientWidth = 0 → canvas is 0×0.
-// Map initialisation is triggered by showTab('geo') via window._geoInitMap().
+// The 3D globe is initialized after the Overview page becomes visible.
 //
 // We DO fire a one-shot demo-data injection after a short delay so the tab
 // shows useful content the very first time the user opens it, even before the
