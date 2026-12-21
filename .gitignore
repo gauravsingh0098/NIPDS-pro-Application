@@ -222,3 +222,9 @@ config/sentinel_settings.json
 config/sentinel_settings.json.tmp
 logs/sentinel_audit.jsonl
 logs/sentinel_investigations.jsonl
+
+# IPDS runtime data and local GeoIP databases
+logs/*
+!logs/.gitkeep
+*.mmdb
+geoip/
