@@ -2,7 +2,7 @@
 """
 geo_intelligence.py — Geo Intelligence & IP Attribution Engine
 ================================================================
-Drop-in module for IPDS Pro (app.py / main.py).
+GeoIP lookup, tracking and persistence module for IPDS Pro (app.py).
 
 Features:
   • MaxMind GeoLite2 (City + ASN) lookup with LRU cache
