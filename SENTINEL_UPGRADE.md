@@ -22,9 +22,10 @@ application and packet detection engine.
 - Agent lifecycle events include queued, started, completed, and failed states
   for triage, log analysis, threat intelligence, correlation, and advisory
   response recommendation.
-- The global threat map remains the existing Geo Intelligence view and is
-  accessible from the command center; it continues to use the existing GeoIP
-  data pipeline. Synthetic fallback GeoIP records are disabled so the map
+- The complete GeoIP Intelligence interface is integrated into the main Overview
+  page. It retains the existing GeoIP data pipeline and uses the interactive 3D
+  Earth globe; the obsolete separate Geo Intel tab and 2D canvas fallback are
+  removed. Synthetic fallback GeoIP records are disabled so the map
   displays only telemetry supplied by Python.
 - Sentinel settings can be opened and closed independently of the AI master
   switch, including outside-click and Escape-key dismissal.
@@ -68,8 +69,10 @@ The Python application talks to the local API on port 11434.
 
 ## Configure and run
 
-1. Keep `app.py`, `dashboard.html`, `sentinel_controls.js`,
-   `sentinel_settings.py`, and `sentinel_agents.py` together.
+1. Keep `app.py`, `dashboard.html`, `geo_intelligence.py`,
+   `signatures_improved.py`, `sentinel_agents.py`, `sentinel_behavior.py`,
+   `sentinel_suricata.py`, `sentinel_controls.js`, `sentinel_soc.js`, and
+   `sentinel_settings.py` together.
 2. Start IPDS as usual from its existing virtual environment.
 3. Open **Sentinel AI** in the dashboard.
 4. Set the model to `qwen2.5:3b` and endpoint to
@@ -81,7 +84,7 @@ The Python application talks to the local API on port 11434.
 Run the local validation suite before using the updated branch:
 
 ```bash
-python -m py_compile app.py sentinel_agents.py sentinel_settings.py
+python -m compileall -q app.py geo_intelligence.py signatures_improved.py sentinel_*.py
 .venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
