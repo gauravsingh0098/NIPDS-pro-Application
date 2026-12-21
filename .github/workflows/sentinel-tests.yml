@@ -1,32 +1,89 @@
-name: Sentinel AI tests
+name: IPDS and Sentinel validation
 
 on:
   push:
     branches:
       - sentinel-ai-upgrade
+      - repo-cleanup-2026-12-21
   pull_request:
     branches:
       - main
       - sentinel-ai-upgrade
+      - repo-cleanup-2026-12-21
+
+permissions:
+  contents: read
 
 jobs:
-  sentinel-unit-tests:
+  validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     strategy:
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Compile Sentinel modules
-        run: python -m py_compile app.py sentinel_agents.py sentinel_settings.py sentinel_behavior.py sentinel_suricata.py
-      - name: Check Sentinel JavaScript syntax
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Compile all Python application modules
+        run: |
+          python -m compileall -q \
+            app.py geo_intelligence.py signatures_improved.py \
+            sentinel_agents.py sentinel_behavior.py \
+            sentinel_settings.py sentinel_suricata.py tests
+
+      - name: Check external dashboard JavaScript
         run: |
           node --check sentinel_controls.js
           node --check sentinel_soc.js
-      - name: Run Sentinel unit tests
+
+      - name: Extract and check inline dashboard JavaScript
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.parts = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.active = "src" not in attrs
+                      self.parts = []
+
+              def handle_data(self, data):
+                  if self.active:
+                      self.parts.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.active:
+                      self.scripts.append("".join(self.parts))
+                      self.active = False
+
+          parser = Scripts()
+          parser.feed(Path("dashboard.html").read_text(encoding="utf-8"))
+          for index, source in enumerate(parser.scripts):
+              Path(f"/tmp/ipds-inline-{index}.js").write_text(source, encoding="utf-8")
+          print(f"Extracted {len(parser.scripts)} inline script blocks.")
+          PY
+          for file in /tmp/ipds-inline-*.js; do
+            [ -f "$file" ] && node --check "$file"
+          done
+
+      - name: Run unit tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
